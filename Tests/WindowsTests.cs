@@ -50,6 +50,12 @@ public static class WindowsTests
             Check(restored.AddedUsers[identity.User].ExpirationTime == user.ExpirationTime && restored.AddedUsers[identity.User].RenewalsUsed == 1,
                 "restart preserves revised expiry and renewal usage");
             Check(!xml.Contains("reason"), "reasons are not copied into persisted session state");
+            restored.AddedUsers[identity.User].ExpirationTime = DateTime.UtcNow.AddSeconds(-1);
+            Check(restored.GetExpiredUsers().Length == 1, "service recognizes a UTC expiry");
+            restored.AddedUsers[identity.User].ExpirationTime = DateTime.Now.AddSeconds(-1);
+            Check(restored.GetExpiredUsers().Length == 1, "service recognizes a legacy local expiry");
+            restored.AddedUsers[identity.User].ExpirationTime = DateTime.UtcNow.AddMinutes(10);
+            Check(restored.GetExpiredUsers().Length == 0, "service retains a future UTC session");
             XDocument legacy = XDocument.Parse(xml);
             legacy.Descendants("sessionStartedUtc").Remove();
             using (StringReader reader = new StringReader(legacy.ToString())) restored = (EncryptedSettings)EncryptedSettings.Serializer.Deserialize(reader);

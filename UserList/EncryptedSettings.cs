@@ -334,10 +334,25 @@ namespace SinclairCC.MakeMeAdmin
 
                 System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(filePath));
 
-                // Write the encrypted byte array to the file.
-                System.IO.FileStream ciphertextStream = new System.IO.FileStream(filePath, System.IO.FileMode.Create, System.IO.FileAccess.Write);
-                ciphertextStream.Write(ciphertextBytes, 0, ciphertextBytes.Length);
-                ciphertextStream.Close();
+                // Replace a complete, flushed file atomically so a crash cannot truncate
+                // the only record of users whose privileges still need to be removed.
+                string temporaryPath = filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                try
+                {
+                    using (System.IO.FileStream stream = new System.IO.FileStream(temporaryPath,
+                        System.IO.FileMode.CreateNew, System.IO.FileAccess.Write, System.IO.FileShare.None))
+                    {
+                        stream.Write(ciphertextBytes, 0, ciphertextBytes.Length);
+                        stream.Flush(true);
+                    }
+                    if (System.IO.File.Exists(filePath)) System.IO.File.Replace(temporaryPath, filePath, null);
+                    else System.IO.File.Move(temporaryPath, filePath);
+                }
+                finally
+                {
+                    if (System.IO.File.Exists(temporaryPath)) System.IO.File.Delete(temporaryPath);
+                }
+
             }
             catch (System.InvalidOperationException)
             {

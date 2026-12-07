@@ -1,6 +1,5 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
 	<Package Name="Make Me Admin - Reasoned Access" Language="!(loc.LANG)" Version="2.4.2" Manufacturer="!(loc.SoftwareManufacturer)" UpgradeCode="9c690479-3987-48a8-8bda-118ef1f93cdd" InstallerVersion="400" Scope="perMachine">
-		<Launch Condition="Installed OR (VersionNT64 &gt;= 1000)" Message="This custom build requires 64-bit Windows 10 / Server 2016 or later with .NET Framework 4.8." />
 		<Launch Condition="Privileged" Message="!(loc.AdminRightsRequired)" />
 		<MajorUpgrade DowngradeErrorMessage="!(loc.NewerVersionInstalled)" />
 		<MediaTemplate EmbedCab="yes" />

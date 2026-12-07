@@ -20,7 +20,8 @@ documented in the upstream wiki.
 
 Session state remains in the upstream machine-DPAPI-protected
 `%ProgramData%\Make Me Admin\users.xml`. New sessions persist an original UTC
-start, expiry and renewal count. Reasons are recorded only in the existing
+start, expiry and renewal count. State saves atomically replace a flushed file so
+an interrupted save cannot truncate the sole recovery record. Reasons are recorded only in the existing
 Windows Application event log (source `Make Me Admin`) and any administrator
 configured syslog destinations. Event 102 records caller SID, UTC request time,
 action, bounded reason, outcome and resulting UTC expiry. Invalid reasons are

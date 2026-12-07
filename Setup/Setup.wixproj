@@ -107,7 +107,7 @@
     <PackageReference Include="WixToolset.Util.wixext" Version="6.0.2" />
   </ItemGroup>
   <Import Project="Sdk.targets" Sdk="WixToolset.Sdk" Version="6.0.2" />
-  <Target Name="BeforeBuild">
+  <Target Name="BeforeBuild" DependsOnTargets="ResolveProjectReferences">
     <!-- Get the assembly version of the service .exe file. -->
     <GetAssemblyIdentity AssemblyFiles="..\Service\bin\$(Configuration) $(Platform)\MakeMeAdminService.exe">
       <Output TaskParameter="Assemblies" ItemName="AsmInfo" />
