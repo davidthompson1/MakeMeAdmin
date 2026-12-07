@@ -37,6 +37,15 @@ namespace SinclairCC.MakeMeAdmin
             return localAllowed && (!remoteRequest || remoteAllowed);
         }
 
+        public static bool TryInitialExpiry(DateTime nowUtc, int timeoutMinutes, int maximumMinutes, out DateTime expiryUtc)
+        {
+            expiryUtc = default(DateTime);
+            if (timeoutMinutes < 1 || maximumMinutes < 1 || maximumMinutes > 10080) return false;
+            try { expiryUtc = nowUtc.AddMinutes(Math.Min(timeoutMinutes, maximumMinutes)); }
+            catch (ArgumentOutOfRangeException) { return false; }
+            return true;
+        }
+
         public static bool TryExtend(DateTime nowUtc, DateTime? startedUtc, DateTime? expiryUtc,
             DateTime expectedExpiryUtc, bool allowed, int extensionMinutes, int maximumMinutes,
             int renewalsUsed, int renewalsAllowed, out DateTime revisedUtc)

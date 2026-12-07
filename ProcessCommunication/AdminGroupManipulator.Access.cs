@@ -139,11 +139,11 @@ namespace SinclairCC.MakeMeAdmin
                     else
                     {
                         int minutes = GetTimeoutForUser(identity);
-                        if (minutes < 1)
-                            result.Message = "The administrator access timeout is invalid.";
+                        DateTime expiry;
+                        if (!AccessPolicy.TryInitialExpiry(DateTime.UtcNow, minutes, Settings.MaximumSessionMinutes, out expiry))
+                            result.Message = "The administrator access timeout or maximum session policy is invalid.";
                         else
                         {
-                            DateTime expiry = DateTime.UtcNow.AddMinutes(minutes);
                             result.Success = LocalAdministratorGroup.AddUser(identity, expiry, address);
                             if (result.Success) resultingExpiry = expiry;
                             result.Message = result.Success ? "Administrator access granted." : "Windows could not grant administrator access.";

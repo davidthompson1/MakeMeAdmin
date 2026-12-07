@@ -98,7 +98,7 @@
             <string id="ExtensionDurationMinutesDisplayName">Extension duration in minutes</string>
             <string id="ExtensionDurationMinutesExplainText">Default: 5. Valid range: 1 to 1440. Adds to current expiry and clamps to the total session cap. Invalid values disable extension.</string>
             <string id="MaximumSessionMinutesDisplayName">Maximum total extended session in minutes</string>
-            <string id="MaximumSessionMinutesExplainText">Default: 30. Valid range: 1 to 10080. Measured from the original service-recorded session start. Existing initial timeout overrides are preserved but cannot be extended above this cap. Invalid values disable extension.</string>
+            <string id="MaximumSessionMinutesExplainText">Default: 30. Valid range: 1 to 10080. Measured from the original service-recorded session start. Also bounds new requested sessions, including timeout overrides. Lowering it does not shorten an already-granted expiry. Invalid values disable new grants and extensions.</string>
         </stringTable>
 		<presentationTable>
 			<presentation id="Renewals_Allowed_Spin">

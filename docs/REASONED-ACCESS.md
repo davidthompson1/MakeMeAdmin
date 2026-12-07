@@ -48,8 +48,9 @@ lock across load/check/save. Expected expiry acts as a concurrency token:
 simultaneous requests for the same expiry can succeed only once. There is no
 request parameter for a desired duration or another user's identity. Extensions
 recheck current eligibility, the original remote origin, renewal count and total
-session cap. Lowering a cap blocks further extension; existing initial timeout
-overrides remain intact. A new request cannot reset a still-tracked session.
+session cap. Lowering a cap blocks further extension. New requested sessions are also bounded
+by the maximum, including user/group timeout overrides. Existing active sessions
+retain their already-granted expiry when the policy changes. A new request cannot reset a still-tracked session.
 
 Existing administrator-configured automatic grants on logon remain automatic,
 without a user request or fabricated reason. Their non-expiring sessions cannot
@@ -81,10 +82,12 @@ under `SOFTWARE\Sinclair Community College\Make Me Admin`. New settings are DWOR
 | --- | --- | --- |
 | Allow Extensions | 0 | Only 1 enables explicit extensions. |
 | Extension Duration Minutes | 5 | Added to current expiry, clamped to total cap; valid 1–1,440. |
-| Maximum Session Minutes | 30 | Maximum original-start-to-revised-expiry duration; valid 1–10,080. |
+| Maximum Session Minutes | 30 | Bounds both initial grants and original-start-to-revised-expiry duration; valid 1–10,080. |
 | Renewals Allowed (existing) | 0 | Additional count limit; must be positive to permit an extension. |
 
-Invalid extension durations or caps disable extensions. Changes apply on the
+Invalid extension durations or caps disable extensions; an invalid total cap
+also refuses new requested grants. An initial timeout override longer than the
+cap is reduced to the cap. Changes apply on the
 next request/status check. Existing timeout, user/group overrides, remote access,
 authentication prompts, removal, logoff and outside-process override settings
 remain in effect. The existing authentication prompt remains a UI check, as in
@@ -231,7 +234,8 @@ WinForms tray behavior, sleep and MSI lifecycle require a disposable Windows VM.
 - [ ] Disable extensions, deny the caller or lower a cap during a session;
       subsequent extensions fail. Test zero/negative/oversized policies, automatic
       non-expiring users and pre-edition records. Initial timeout overrides retain
-      their configured duration and cannot use extensions to exceed the cap.
+      shorter duration, and overrides longer than the cap are clamped for new
+      grants. Existing active sessions keep their already-granted expiry.
 - [ ] At expiry the timer removes membership within its next normal ten-second
       tick (allow service load/removal retries). Test user-request removal,
       externally removed membership with both outside-process policies, configured
@@ -253,11 +257,11 @@ build/test automation. Record VM results and any signing evidence separately.
 
 ## Build evidence and remaining limits
 
-The Windows CI build on 7 December 2026 passed 51 policy assertions and 27
-Windows assertions, compiled both interfaces and the service, generated all
-four localized x64 MSIs and inspected the MSI version and required payload.
-The artifact includes the exact source commit, corresponding source and test
-output. Use those files to associate a downloaded binary with its source.
+Windows CI compiles both interfaces and the service, executes the policy and
+Windows assertion harnesses, generates all four localized x64 MSIs and inspects
+the MSI version and required payload. The artifact includes the exact source
+commit, corresponding source and assertion output. Use those files and the
+successful run conclusion to associate a verified binary with its source.
 
 The build retains upstream warnings for native interop fields populated by
 Windows and ICE69 for the optional remote shortcut referring to a file in a

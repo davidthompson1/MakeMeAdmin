@@ -32,6 +32,14 @@ internal static class PolicyTests
 
         DateTime start = new DateTime(2026, 12, 7, 12, 0, 0, DateTimeKind.Utc);
         DateTime now = start.AddMinutes(2), expiry = start.AddMinutes(10), revised;
+        Check(AccessPolicy.TryInitialExpiry(start, 10, 30, out revised) && revised == start.AddMinutes(10), "initial configured timeout");
+        Check(AccessPolicy.TryInitialExpiry(start, 60, 30, out revised) && revised == start.AddMinutes(30), "initial override respects total cap");
+        Check(AccessPolicy.TryInitialExpiry(start, 4, 30, out revised) && revised == start.AddMinutes(4), "shorter initial timeout retained");
+        Check(AccessPolicy.TryInitialExpiry(start, int.MaxValue, 30, out revised) && revised == start.AddMinutes(30), "large override cannot bypass cap");
+        Check(!AccessPolicy.TryInitialExpiry(start, 0, 30, out revised), "invalid initial timeout denies");
+        Check(!AccessPolicy.TryInitialExpiry(start, 10, 0, out revised), "invalid initial cap denies");
+        Check(!AccessPolicy.TryInitialExpiry(start, 10, 10081, out revised), "oversized initial cap denies");
+        Check(!AccessPolicy.TryInitialExpiry(DateTime.MaxValue, 10, 30, out revised), "initial expiry overflow denies");
         Check(AccessPolicy.TryExtend(now, start, expiry, expiry, true, 5, 30, 0, 2, out revised) && revised == start.AddMinutes(15), "extend from current expiry");
         Check(AccessPolicy.TryExtend(now, start, expiry, expiry, true, 60, 12, 0, 2, out revised) && revised == start.AddMinutes(12), "clamp to session cap");
         Check(!AccessPolicy.TryExtend(now, start, expiry, expiry, false, 5, 30, 0, 2, out revised), "disabled extensions");
@@ -43,7 +51,7 @@ internal static class PolicyTests
         Check(!AccessPolicy.TryExtend(now, start, expiry, expiry, true, 5, 30, 0, 0, out revised), "zero renewal allowance denies");
         Check(!AccessPolicy.TryExtend(now, start, expiry, expiry, true, 5, 30, 2, 2, out revised), "renewal cap");
         Check(!AccessPolicy.TryExtend(now, start, expiry, expiry, true, 5, 10, 0, 2, out revised), "session cap reached");
-        Check(!AccessPolicy.TryExtend(now, start, expiry, expiry, true, 5, 9, 0, 2, out revised), "initial override above cap preserved but not extended");
+        Check(!AccessPolicy.TryExtend(now, start, expiry, expiry, true, 5, 9, 0, 2, out revised), "existing session above a lowered cap cannot extend");
         foreach (int duration in new[] { int.MinValue, -1, 0, 1441, int.MaxValue })
             Check(!AccessPolicy.TryExtend(now, start, expiry, expiry, true, duration, 30, 0, 2, out revised), "invalid extension duration");
         foreach (int cap in new[] { int.MinValue, -1, 0, 10081, int.MaxValue })
