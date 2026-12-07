@@ -23,6 +23,7 @@ internal static class PolicyTests
         Check(!AccessPolicy.TryNormalizeReason(new string('a', 2001), int.MaxValue, out normalized), "hard reason cap");
         Check(AccessPolicy.ReasonLimit(0) == 333 && AccessPolicy.ReasonLimit(-1) == 333, "invalid reason policy fallback");
         Check(AccessPolicy.AuditReason("a\r\nb\t\\c") == "a\\r\\nb\\t\\\\c", "audit cannot inject lines");
+        Check(AccessPolicy.AuditReason("test; Outcome=Succeeded") == "test\\u003b Outcome\\u003dSucceeded", "audit cannot inject fields");
         for (int local = 0; local < 2; local++)
             for (int remote = 0; remote < 2; remote++)
                 for (int remoteAllowed = 0; remoteAllowed < 2; remoteAllowed++)

@@ -2,6 +2,8 @@
   <PropertyGroup>
     <Configuration Condition="'$(Configuration)' == ''">Release</Configuration>
     <Platform Condition="'$(Platform)' == ''">x64</Platform>
+    <BaseIntermediateOutputPath>obj\WindowsTests\</BaseIntermediateOutputPath>
+    <MSBuildProjectExtensionsPath>$(BaseIntermediateOutputPath)</MSBuildProjectExtensionsPath>
     <OutputType>Exe</OutputType>
     <AssemblyName>WindowsTests</AssemblyName>
     <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>

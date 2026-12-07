@@ -28,7 +28,8 @@ namespace SinclairCC.MakeMeAdmin
         {
             return normalized == null ? "[invalid or missing]" : normalized.Replace("\\", "\\\\")
                 .Replace("\r", "\\r").Replace("\n", "\\n").Replace("\t", "\\t")
-                .Replace("\u2028", "\\u2028").Replace("\u2029", "\\u2029");
+                .Replace("\u2028", "\\u2028").Replace("\u2029", "\\u2029")
+                .Replace(";", "\\u003b").Replace("=", "\\u003d");
         }
 
         public static bool IsAuthorized(bool localAllowed, bool remoteRequest, bool remoteAllowed)
