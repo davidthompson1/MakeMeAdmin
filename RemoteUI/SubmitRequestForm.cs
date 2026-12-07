@@ -1,7 +1,7 @@
-﻿// 
+//
 // Copyright © 2010-2025, Sinclair Community College
 // Licensed under the GNU General Public License, version 3.
-// See the LICENSE file in the project root for full license information.  
+// See the LICENSE file in the project root for full license information.
 //
 // This file is part of Make Me Admin.
 //
@@ -123,71 +123,37 @@ namespace SinclairCC.MakeMeAdmin
         /// <param name="hostName">
         /// The name of the host to which the request is submitted.
         /// </param>
-        private void RequestAdminRights(string hostName)
+        private AccessRequestResult RequestAdminRights(string hostName, string reason)
         {
-            // The address of the remote computer's service host.
-            string remoteHostAddress = string.Format("net.tcp://{0}:{1}/MakeMeAdmin/Service", hostName, Settings.TCPServicePort);
+            string address = string.Format("net.tcp://{0}:{1}/MakeMeAdmin/Service", hostName, Settings.TCPServicePort);
+            return AdminServiceClient.Remote(address, channel => channel.RequestAdminAccess(reason));
+        }
 
-            // Open a connection to the remote host.
-            NetTcpBinding binding = new NetTcpBinding(SecurityMode.Transport);
-            ChannelFactory<IAdminGroup> namedPipeFactory = new ChannelFactory<IAdminGroup>(binding, remoteHostAddress);
-            IAdminGroup channel = namedPipeFactory.CreateChannel();
-
-            // Submit a request for administrator rights on the remote host.
+        private async void requestButton_Click(object sender, EventArgs e)
+        {
+            string hostName = this.mruComboBox.Text.Trim();
+            if (!requestButton.Enabled || string.IsNullOrEmpty(hostName)) return;
+            string reason;
+            using (RemoteRequestReasonDialog dialog = new RemoteRequestReasonDialog())
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                reason = dialog.Reason;
+            }
+            requestButton.Enabled = false;
+            this.mruComboBox.Text = hostName;
+            AddHostName(hostName);
             try
             {
-                channel.AddUserToAdministratorsGroup();
-            }
-            catch (System.ServiceModel.EndpointNotFoundException)
-            {
-                throw;
+                AccessRequestResult result = await Task.Run(() => RequestAdminRights(hostName, reason));
+                if (!IsDisposed) MessageBox.Show(this, result.Message, "Make Me Admin Remote", MessageBoxButtons.OK,
+                    result.Success ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
             }
             catch (Exception)
             {
-                throw;
-                // TODO: What do we do with this error?
+                if (!IsDisposed) MessageBox.Show(this, "The remote service response was unavailable. Check access on the target before retrying.",
+                    "Make Me Admin Remote", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
-        }
-
-        /// <summary>
-        /// Handles the click event for the rights request button.
-        /// </summary>
-        /// <param name="sender">
-        /// The button being clicked.
-        /// </param>
-        /// <param name="e">
-        /// Data specific to the event.
-        /// </param>
-        private void requestButton_Click(object sender, EventArgs e)
-        {
-            string hostName = this.mruComboBox.Text.Trim();
-            this.mruComboBox.Text = hostName;
-
-            // Add the hostname to the MRU.
-            Task.Factory.StartNew(() => this.mruComboBox.Invoke(this.addHostNameToMruDelegate, hostName));
-
-            // Submit a request for administrator rights to the remote computer.
-            Task requestRightsTask = Task.Factory
-                .StartNew(() => this.RequestAdminRights(hostName))
-                .ContinueWith(resultTask =>
-                {
-                    if (resultTask.IsFaulted)
-                    {
-                        System.Text.StringBuilder messageBoxText = new System.Text.StringBuilder(Properties.Resources.ErrorRequestingRightsOn);
-                        messageBoxText.Append(hostName);
-                        messageBoxText.Append(".");
-                        messageBoxText.Append(System.Environment.NewLine);
-                        messageBoxText.Append(Properties.Resources.ErrorMessage);
-                        messageBoxText.Append(": ");
-                        messageBoxText.Append(System.Environment.NewLine);
-                        messageBoxText.Append("{0}");
-                        resultTask.Exception.Flatten().Handle(excep => { MessageBox.Show(string.Format(messageBoxText.ToString(), excep.Message), "Make Me Admin Remote", MessageBoxButtons.OK, MessageBoxIcon.Error); return true; });
-                    }
-                    else
-                    {
-                        MessageBox.Show(string.Format(Properties.Resources.AdminRightsRequestedOnHost, hostName), "Make Me Admin Remote", MessageBoxButtons.OK);
-                    }
-                });
+            finally { if (!IsDisposed) requestButton.Enabled = !string.IsNullOrWhiteSpace(mruComboBox.Text); }
         }
 
         /// <summary>

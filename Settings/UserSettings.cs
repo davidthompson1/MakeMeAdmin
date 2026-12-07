@@ -1,7 +1,7 @@
-﻿// 
+//
 // Copyright © 2010-2025, Sinclair Community College
 // Licensed under the GNU General Public License, version 3.
-// See the LICENSE file in the project root for full license information.  
+// See the LICENSE file in the project root for full license information.
 //
 // This file is part of Make Me Admin.
 //
@@ -21,7 +21,7 @@
 namespace SinclairCC.MakeMeAdmin
 {
     using Microsoft.Win32;
-    
+
     /// <summary>
     /// This class manages application settings.
     /// </summary>
@@ -54,7 +54,7 @@ namespace SinclairCC.MakeMeAdmin
         /// </summary>
         private static string PreferenceRegistryKeyPath
         {
-            get { return string.Format(System.Globalization.CultureInfo.InvariantCulture, @"Software\{0}\{1}", CompanyName, ProductName); }
+            get { return string.Format(System.Globalization.CultureInfo.InvariantCulture, @"Software\{0}\{1}", CompanyName, "Make Me Admin"); }
         }
 
         /// <summary>

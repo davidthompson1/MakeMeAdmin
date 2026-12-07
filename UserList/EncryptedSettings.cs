@@ -13,6 +13,9 @@ namespace SinclairCC.MakeMeAdmin
     [XmlRootAttribute("applicationSettings")]
     public class EncryptedSettings
     {
+        // All service hosts, timer callbacks, logon handlers and membership mutations
+        // share this transaction lock. Hold it across load, validate, mutate and save.
+        public static readonly object SyncRoot = new object();
         /// <summary>
         /// The path of the file containing the settings.
         /// </summary>
@@ -135,7 +138,7 @@ namespace SinclairCC.MakeMeAdmin
                 throw;
             }
         }
-        
+
 
         /// <summary>
         /// Adds a user to the list of users that have been added to the Administrators group.
@@ -458,7 +461,7 @@ namespace SinclairCC.MakeMeAdmin
             return hashString;
         }
 
-        
+
         private static string ComputeHash(string filePath)
         {
             string returnString = string.Empty;
@@ -482,9 +485,9 @@ namespace SinclairCC.MakeMeAdmin
             {
                 return string.Empty;
             }
-    
+
         }
-        
+
 
         private static string ComputeHash(byte[] bytes)
         {

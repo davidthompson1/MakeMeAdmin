@@ -1,7 +1,7 @@
-﻿// 
+//
 // Copyright © 2010-2025, Sinclair Community College
 // Licensed under the GNU General Public License, version 3.
-// See the LICENSE file in the project root for full license information.  
+// See the LICENSE file in the project root for full license information.
 //
 // This file is part of Make Me Admin.
 //
@@ -208,84 +208,34 @@ namespace SinclairCC.MakeMeAdmin
         /// </param>
         private void RemovalTimerElapsed(object sender, System.Timers.ElapsedEventArgs e)
         {
-            const int ID_YES = 0x00000006;
-            int MB_YESNO = 0x00000004;
-            int MB_ICONINFORMATION = 0x00000040;
-            int MB_DEFBUTTON2 = 0x00000100;
-
-            EncryptedSettings encryptedSettings = new EncryptedSettings(EncryptedSettings.SettingsFilePath);
-
-            User[] expiredUsers = encryptedSettings.GetExpiredUsers();
-
-            if (expiredUsers != null)
+            lock (EncryptedSettings.SyncRoot)
             {
-                foreach (User prin in expiredUsers)
+                EncryptedSettings encryptedSettings = new EncryptedSettings(EncryptedSettings.SettingsFilePath);
+                User[] expiredUsers = encryptedSettings.GetExpiredUsers();
+                if (expiredUsers != null)
                 {
-                    // Get a WindowsIdentity object for the user matching the added user SID.
-                    WindowsIdentity sessionIdentity = null;
-                    WindowsIdentity userIdentity = null;
-                    int response;
-                    int sendToSessionId = 0;
-                    bool performRemoval = true;
-                    int[] currentSessionIds = LsaLogonSessions.LogonSessions.GetLoggedOnUserSessionIds();
-                    foreach (int sessionId in currentSessionIds)
+                    foreach (User user in expiredUsers)
                     {
-                        if (LsaLogonSessions.LogonSessions.GetSidForSessionId(sessionId) == prin.Sid)
+                        LocalAdministratorGroup.RemoveUser(user.Sid, RemovalReason.Timeout);
+                        if (Settings.EndRemoteSessionsUponExpiration && !string.IsNullOrEmpty(user.RemoteAddress))
                         {
-                            sendToSessionId = sessionId;
-                        }
-                        sessionIdentity = LsaLogonSessions.LogonSessions.GetWindowsIdentityForSessionId(sessionId);
-                        if ((sessionIdentity != null) && (sessionIdentity.User == prin.Sid))
-                        {
-                            userIdentity = sessionIdentity;
-                        }
-                    }
-
-                    if ((Settings.RenewalsAllowed > 0) && (prin.RenewalsUsed < Settings.RenewalsAllowed))
-                    {
-                        // TODO: Might want something other than a hard 30 seconds here.
-                        int returnValue = LsaLogonSessions.LogonSessions.SendMessageToSession(sendToSessionId, Properties.Resources.RenewalAllowed, (MB_YESNO + MB_ICONINFORMATION + MB_DEFBUTTON2), 30, out response);
-                        switch (response)
-                        {
-                            case ID_YES:
-                                int timeoutMinutes = AdminGroupManipulator.GetTimeoutForUser(userIdentity);
-                                encryptedSettings.AddedUsers[prin.Sid].ExpirationTime = DateTime.Now.AddMinutes(timeoutMinutes);
-                                encryptedSettings.AddedUsers[prin.Sid].RenewalsUsed++;
-                                encryptedSettings.Save();
-                                performRemoval = false;
-                                break;
-                        }
-                    }
-
-                    if (performRemoval)
-                    {
-                        LocalAdministratorGroup.RemoveUser(prin.Sid, RemovalReason.Timeout);
-
-                        if ((Settings.EndRemoteSessionsUponExpiration) && (!string.IsNullOrEmpty(prin.RemoteAddress)))
-                        {
-                            string userName = prin.Name;
-                            while (userName.LastIndexOf("\\") >= 0)
+                            string name = LocalAdministratorGroup.GetAccountName(user.Sid);
+                            if (!string.IsNullOrEmpty(name))
                             {
-                                userName = userName.Substring(userName.LastIndexOf("\\") + 1);
-                            }
-
-                            // TODO: Log this return code if it's not a success?
-                            int returnCode = 0;
-                            if (!string.IsNullOrEmpty(userName))
-                            {
-                                returnCode = LocalAdministratorGroup.EndNetworkSession(string.Format(@"\\{0}", prin.RemoteAddress), userName);
+                                name = name.Substring(name.LastIndexOf('\\') + 1);
+                                LocalAdministratorGroup.EndNetworkSession(@"\\" + user.RemoteAddress, name);
                             }
                         }
                     }
                 }
-            }
 
-            LocalAdministratorGroup.ValidateAllAddedUsers();
+                LocalAdministratorGroup.ValidateAllAddedUsers();
 
-            if (Settings.LogElevatedProcesses != ElevatedProcessLogging.Never)
-            {
-                if (this.processWatchSession == null) { StartTracing(); }
-                if (this.processWatchSession != null) { LogProcesses(); }
+                if (Settings.LogElevatedProcesses != ElevatedProcessLogging.Never)
+                {
+                    if (this.processWatchSession == null) { StartTracing(); }
+                    if (this.processWatchSession != null) { LogProcesses(); }
+                }
             }
         }
 
@@ -411,7 +361,7 @@ namespace SinclairCC.MakeMeAdmin
             }
             else
             {
-                // TODO: i18n.  
+                // TODO: i18n.
                 ApplicationLog.WriteEvent(string.Format("Port {0} is already in use, but the Net.Tcp Port Sharing Service does not exist. Remote access will not be available.", Settings.TCPServicePort), EventID.RemoteAccessFailure, System.Diagnostics.EventLogEntryType.Warning);
                 return;
             }
@@ -485,7 +435,7 @@ namespace SinclairCC.MakeMeAdmin
 
 
         /// <summary>
-        /// Handles the startup of the service. 
+        /// Handles the startup of the service.
         /// </summary>
         /// <param name="args">
         /// Data passed the start command.
@@ -505,6 +455,9 @@ namespace SinclairCC.MakeMeAdmin
 
             // Create the Windows Event Log source for this application.
             ApplicationLog.CreateSource();
+
+            // Reconcile persisted users immediately after recovery, before accepting requests.
+            LocalAdministratorGroup.ValidateAllAddedUsers();
 
             // Open the service host which is accessible via named pipes.
             this.OpenNamedPipeServiceHost();
@@ -555,7 +508,7 @@ namespace SinclairCC.MakeMeAdmin
 
                         try
                         {
-                            // Turn on the process events (includes starts and stops).  
+                            // Turn on the process events (includes starts and stops).
                             processWatchSession.EnableKernelProvider(KernelTraceEventParser.Keywords.Process);
 
                             // Enable the Microsoft-Windows-Kernel-Process provider.
@@ -601,11 +554,14 @@ namespace SinclairCC.MakeMeAdmin
 
             this.removalTimer.Stop();
 
-            EncryptedSettings encryptedSettings = new EncryptedSettings(EncryptedSettings.SettingsFilePath);
-            SecurityIdentifier[] sids = encryptedSettings.AddedUserSIDs;
-            for (int i = 0; i < sids.Length; i++)
+            lock (EncryptedSettings.SyncRoot)
             {
-                LocalAdministratorGroup.RemoveUser(sids[i], RemovalReason.ServiceStopped);
+                EncryptedSettings encryptedSettings = new EncryptedSettings(EncryptedSettings.SettingsFilePath);
+                SecurityIdentifier[] sids = encryptedSettings.AddedUserSIDs;
+                for (int i = 0; i < sids.Length; i++)
+                {
+                    LocalAdministratorGroup.RemoveUser(sids[i], RemovalReason.ServiceStopped);
+                }
             }
 
             if (processWatchSession != null)
@@ -633,129 +589,132 @@ namespace SinclairCC.MakeMeAdmin
         /// </param>
         protected override void OnSessionChange(SessionChangeDescription changeDescription)
         {
-            switch (changeDescription.Reason)
+            lock (EncryptedSettings.SyncRoot)
             {
-                // The user has logged off from a session, either locally or remotely.
-                case SessionChangeReason.SessionLogoff:
+                switch (changeDescription.Reason)
+                {
+                    // The user has logged off from a session, either locally or remotely.
+                    case SessionChangeReason.SessionLogoff:
 
-                    EncryptedSettings encryptedSettings = new EncryptedSettings(EncryptedSettings.SettingsFilePath);
-                    System.Collections.Generic.List<SecurityIdentifier> sidsToRemove = new System.Collections.Generic.List<SecurityIdentifier>(encryptedSettings.AddedUserSIDs);
+                        EncryptedSettings encryptedSettings = new EncryptedSettings(EncryptedSettings.SettingsFilePath);
+                        System.Collections.Generic.List<SecurityIdentifier> sidsToRemove = new System.Collections.Generic.List<SecurityIdentifier>(encryptedSettings.AddedUserSIDs);
 
-                    int[] sessionIds = LsaLogonSessions.LogonSessions.GetLoggedOnUserSessionIds();
+                        int[] sessionIds = LsaLogonSessions.LogonSessions.GetLoggedOnUserSessionIds();
 
-                    // For any user that is still logged on, remove their SID from the list of
-                    // SIDs to be removed from Administrators. That is, let the users who are still
-                    // logged on stay in the Administrators group.
-                    foreach (int id in sessionIds)
-                    {
-                        SecurityIdentifier sid = LsaLogonSessions.LogonSessions.GetSidForSessionId(id);
-                        if (sid != null)
+                        // For any user that is still logged on, remove their SID from the list of
+                        // SIDs to be removed from Administrators. That is, let the users who are still
+                        // logged on stay in the Administrators group.
+                        foreach (int id in sessionIds)
                         {
-                            if (sidsToRemove.Contains(sid))
+                            SecurityIdentifier sid = LsaLogonSessions.LogonSessions.GetSidForSessionId(id);
+                            if (sid != null)
                             {
-                                sidsToRemove.Remove(sid);
+                                if (sidsToRemove.Contains(sid))
+                                {
+                                    sidsToRemove.Remove(sid);
+                                }
                             }
                         }
-                    }
 
-                    // Process the list of SIDs to be removed from Administrators.
-                    for (int i = 0; i < sidsToRemove.Count; i++)
-                    {
-                        if (
-                            // If the user is not remote.
-                            (!(encryptedSettings.ContainsSID(sidsToRemove[i]) && encryptedSettings.IsRemote(sidsToRemove[i])))
-                            &&
-                            // If admin rights are to be removed on logoff, or the user's rights do not expire.
-                            (Settings.RemoveAdminRightsOnLogout || !encryptedSettings.GetExpirationTime(sidsToRemove[i]).HasValue)
-                            )
+                        // Process the list of SIDs to be removed from Administrators.
+                        for (int i = 0; i < sidsToRemove.Count; i++)
                         {
-                            LocalAdministratorGroup.RemoveUser(sidsToRemove[i], RemovalReason.UserLogoff);
+                            if (
+                                // If the user is not remote.
+                                (!(encryptedSettings.ContainsSID(sidsToRemove[i]) && encryptedSettings.IsRemote(sidsToRemove[i])))
+                                &&
+                                // If admin rights are to be removed on logoff, or the user's rights do not expire.
+                                (Settings.RemoveAdminRightsOnLogout || !encryptedSettings.GetExpirationTime(sidsToRemove[i]).HasValue)
+                                )
+                            {
+                                LocalAdministratorGroup.RemoveUser(sidsToRemove[i], RemovalReason.UserLogoff);
+                            }
                         }
-                    }
 
-                    /*
-                     * In theory, this code should remove the user associated with the logoff, but it doesn't work.
-                    SecurityIdentifier sid = LsaLogonSessions.LogonSessions.GetSidForSessionId(changeDescription.SessionId);
-                    if (!(UserList.ContainsSID(sid) && UserList.IsRemote(sid)))
-                    {
-                        LocalAdministratorGroup.RemoveUser(sid, RemovalReason.UserLogoff);
-                    }
-                    */
-
-                    break;
-
-                // The user has logged on to a session, either locally or remotely.
-                case SessionChangeReason.SessionLogon:
-
-
-                    WindowsIdentity userIdentity = LsaLogonSessions.LogonSessions.GetWindowsIdentityForSessionId(changeDescription.SessionId);
-
-                    /*
-#if DEBUG
-                    ApplicationLog.WriteEvent(string.Format("Session Logon : {0}", userIdentity.Name), EventID.DebugMessage, System.Diagnostics.EventLogEntryType.Information);
-#endif
-                    */
-
-                    if (null != userIdentity)
-                    {
-                        AdminGroupManipulator adminGroupManipulator = new AdminGroupManipulator();
-                        bool userIsAuthorizedForAutoAdd = adminGroupManipulator.UserIsAuthorized(userIdentity, Settings.AutomaticAddAllowed, Settings.AutomaticAddDenied);
                         /*
-                        NetNamedPipeBinding binding = new NetNamedPipeBinding(NetNamedPipeSecurityMode.Transport);
-                        ChannelFactory<IAdminGroup> namedPipeFactory = new ChannelFactory<IAdminGroup>(binding, Settings.NamedPipeServiceBaseAddress);
-                        IAdminGroup channel = namedPipeFactory.CreateChannel();
-                        bool userIsAuthorizedForAutoAdd = channel.UserIsAuthorized(Settings.AutomaticAddAllowed, Settings.AutomaticAddDenied);
-                        namedPipeFactory.Close();
+                         * In theory, this code should remove the user associated with the logoff, but it doesn't work.
+                        SecurityIdentifier sid = LsaLogonSessions.LogonSessions.GetSidForSessionId(changeDescription.SessionId);
+                        if (!(UserList.ContainsSID(sid) && UserList.IsRemote(sid)))
+                        {
+                            LocalAdministratorGroup.RemoveUser(sid, RemovalReason.UserLogoff);
+                        }
                         */
 
-                        // If the user is in the automatic add list, then add them to the Administrators group.
-                        if (
-                            (Settings.AutomaticAddAllowed != null) &&
-                            (Settings.AutomaticAddAllowed.Length > 0) &&
-                            (userIsAuthorizedForAutoAdd)
-                           )
+                        break;
+
+                    // The user has logged on to a session, either locally or remotely.
+                    case SessionChangeReason.SessionLogon:
+
+
+                        WindowsIdentity userIdentity = LsaLogonSessions.LogonSessions.GetWindowsIdentityForSessionId(changeDescription.SessionId);
+
+                        /*
+    #if DEBUG
+                        ApplicationLog.WriteEvent(string.Format("Session Logon : {0}", userIdentity.Name), EventID.DebugMessage, System.Diagnostics.EventLogEntryType.Information);
+    #endif
+                        */
+
+                        if (null != userIdentity)
                         {
-                            LocalAdministratorGroup.AddUser(userIdentity, null, null);
+                            AdminGroupManipulator adminGroupManipulator = new AdminGroupManipulator();
+                            bool userIsAuthorizedForAutoAdd = adminGroupManipulator.UserIsAuthorized(userIdentity, Settings.AutomaticAddAllowed, Settings.AutomaticAddDenied);
+                            /*
+                            NetNamedPipeBinding binding = new NetNamedPipeBinding(NetNamedPipeSecurityMode.Transport);
+                            ChannelFactory<IAdminGroup> namedPipeFactory = new ChannelFactory<IAdminGroup>(binding, Settings.NamedPipeServiceBaseAddress);
+                            IAdminGroup channel = namedPipeFactory.CreateChannel();
+                            bool userIsAuthorizedForAutoAdd = channel.UserIsAuthorized(Settings.AutomaticAddAllowed, Settings.AutomaticAddDenied);
+                            namedPipeFactory.Close();
+                            */
+
+                            // If the user is in the automatic add list, then add them to the Administrators group.
+                            if (
+                                (Settings.AutomaticAddAllowed != null) &&
+                                (Settings.AutomaticAddAllowed.Length > 0) &&
+                                (userIsAuthorizedForAutoAdd)
+                               )
+                            {
+                                LocalAdministratorGroup.AddUser(userIdentity, null, null);
+                            }
                         }
-                    }
-                    else
-                    {
-                        ApplicationLog.WriteEvent(Properties.Resources.UserIdentifyIsNull, EventID.DebugMessage, System.Diagnostics.EventLogEntryType.Warning);
-                    }
+                        else
+                        {
+                            ApplicationLog.WriteEvent(Properties.Resources.UserIdentifyIsNull, EventID.DebugMessage, System.Diagnostics.EventLogEntryType.Warning);
+                        }
 
-                    break;
-
-                    /*
-                    // The user has reconnected or logged on to a remote session.
-                    case SessionChangeReason.RemoteConnect:
-                        ApplicationLog.WriteInformationEvent(string.Format("Remote connect. Session ID: {0}", changeDescription.SessionId), EventID.SessionChangeEvent);
                         break;
-                    */
 
-                    /*
-                    // The user has disconnected or logged off from a remote session.
-                    case SessionChangeReason.RemoteDisconnect:
-                        ApplicationLog.WriteInformationEvent(string.Format("Remote disconnect. Session ID: {0}", changeDescription.SessionId), EventID.SessionChangeEvent);
-                        break;
-                    */
-                        
-                    /*
-                    // The user has locked their session.
-                    case SessionChangeReason.SessionLock:
-                        ApplicationLog.WriteInformationEvent(string.Format("Session lock. Session ID: {0}", changeDescription.SessionId), EventID.SessionChangeEvent);
-                        break;
-                    */
+                        /*
+                        // The user has reconnected or logged on to a remote session.
+                        case SessionChangeReason.RemoteConnect:
+                            ApplicationLog.WriteInformationEvent(string.Format("Remote connect. Session ID: {0}", changeDescription.SessionId), EventID.SessionChangeEvent);
+                            break;
+                        */
 
-                    /*
-                    // The user has unlocked their session.
-                    case SessionChangeReason.SessionUnlock:
-                        ApplicationLog.WriteInformationEvent(string.Format("Session unlock. Session ID: {0}", changeDescription.SessionId), EventID.SessionChangeEvent);
-                        break;
-                    */
+                        /*
+                        // The user has disconnected or logged off from a remote session.
+                        case SessionChangeReason.RemoteDisconnect:
+                            ApplicationLog.WriteInformationEvent(string.Format("Remote disconnect. Session ID: {0}", changeDescription.SessionId), EventID.SessionChangeEvent);
+                            break;
+                        */
 
+                        /*
+                        // The user has locked their session.
+                        case SessionChangeReason.SessionLock:
+                            ApplicationLog.WriteInformationEvent(string.Format("Session lock. Session ID: {0}", changeDescription.SessionId), EventID.SessionChangeEvent);
+                            break;
+                        */
+
+                        /*
+                        // The user has unlocked their session.
+                        case SessionChangeReason.SessionUnlock:
+                            ApplicationLog.WriteInformationEvent(string.Format("Session unlock. Session ID: {0}", changeDescription.SessionId), EventID.SessionChangeEvent);
+                            break;
+                        */
+
+                }
+
+                base.OnSessionChange(changeDescription);
             }
-
-            base.OnSessionChange(changeDescription);
         }
     }
 }

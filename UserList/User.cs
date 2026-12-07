@@ -1,7 +1,7 @@
-﻿// 
+//
 // Copyright © 2010-2025, Sinclair Community College
 // Licensed under the GNU General Public License, version 3.
-// See the LICENSE file in the project root for full license information.  
+// See the LICENSE file in the project root for full license information.
 //
 // This file is part of Make Me Admin.
 //
@@ -90,6 +90,7 @@ namespace SinclairCC.MakeMeAdmin
             this.expirationDateTime = expirationDateTime;
             this.remoteHostAddress = remoteHostAddress;
             this.renewalsUsed = 0;
+            this.SessionStartedUtc = DateTime.UtcNow;
         }
 
         /// <summary>
@@ -130,6 +131,10 @@ namespace SinclairCC.MakeMeAdmin
         {
             get { return this.userName; }
         }
+
+        // Nullable for pre-edition records: an unknown start must never reset a cap.
+        [XmlElement(ElementName = "sessionStartedUtc")]
+        public DateTime? SessionStartedUtc { get; set; }
 
         [XmlElement(ElementName = "renewalsUsed")]
         public int RenewalsUsed

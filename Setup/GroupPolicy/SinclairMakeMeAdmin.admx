@@ -392,6 +392,34 @@
 			</elements>
 		</policy>
 
+
+        <policy name="AllowExtensions" class="Machine"
+                displayName="$(string.AllowExtensionsDisplayName)" explainText="$(string.AllowExtensionsExplainText)"
+                key="SOFTWARE\Policies\Sinclair Community College\Make Me Admin" valueName="Allow Extensions">
+            <parentCategory ref="makemeadmin:MakeMeAdmin" />
+            <supportedOn ref="windows:SUPPORTED_Windows10" />
+            <enabledValue><decimal value="1" /></enabledValue>
+            <disabledValue><decimal value="0" /></disabledValue>
+        </policy>
+
+        <policy name="ExtensionDurationMinutes" class="Machine"
+                displayName="$(string.ExtensionDurationMinutesDisplayName)" explainText="$(string.ExtensionDurationMinutesExplainText)"
+                key="SOFTWARE\Policies\Sinclair Community College\Make Me Admin"
+                presentation="$(presentation.ExtensionDurationMinutesPresentation)">
+            <parentCategory ref="makemeadmin:MakeMeAdmin" />
+            <supportedOn ref="windows:SUPPORTED_Windows10" />
+            <elements><decimal id="ExtensionDurationMinutesValue" valueName="Extension Duration Minutes" minValue="1" maxValue="1440" required="true" /></elements>
+        </policy>
+
+        <policy name="MaximumSessionMinutes" class="Machine"
+                displayName="$(string.MaximumSessionMinutesDisplayName)" explainText="$(string.MaximumSessionMinutesExplainText)"
+                key="SOFTWARE\Policies\Sinclair Community College\Make Me Admin"
+                presentation="$(presentation.MaximumSessionMinutesPresentation)">
+            <parentCategory ref="makemeadmin:MakeMeAdmin" />
+            <supportedOn ref="windows:SUPPORTED_Windows10" />
+            <elements><decimal id="MaximumSessionMinutesValue" valueName="Maximum Session Minutes" minValue="1" maxValue="10080" required="true" /></elements>
+        </policy>
+
 	</policies>
 
 </policyDefinitions>

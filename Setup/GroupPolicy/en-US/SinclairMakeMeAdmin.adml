@@ -30,7 +30,7 @@
 			<string id="AutomaticallyAddDeniedEntitiesExplainText">Specifies the security IDs (SIDs) or names of the users or groups NEVER to be added to the Administrators group automatically upon logon.</string>
 
 			<string id="RenewalsAllowedDisplayName">Number of Renewals Allowed</string>
-			<string id="RenewalsAllowedExplainText">Specifies the number of times that a user can renew their administrative rights.</string>
+			<string id="RenewalsAllowedExplainText">Specifies the maximum number of reasoned extensions in the custom edition. Default zero disables extensions. Allow Extensions must also be enabled; the original session duration cap always applies.</string>
 
 			<string id="AdminRightsTimeoutDisplayName">Admin Rights Timeout</string>
 			<string id="AdminRightsTimeoutExplainText">Specifies the amount of time, in minutes, for which administrative rights will be granted.</string>
@@ -92,7 +92,14 @@
 			<string id="ProcessLogging_OnlyWhenAdmin">Only While Administrator</string>
 			<string id="ProcessLogging_Always">Always</string>
 
-		</stringTable>
+
+            <string id="AllowExtensionsDisplayName">Allow reasoned administrator access extensions</string>
+            <string id="AllowExtensionsExplainText">Default: disabled. Requires a reason, a positive Renewals Allowed count, continued eligibility, and room under Maximum Session Minutes. Replaces the old reasonless expiry renewal prompt.</string>
+            <string id="ExtensionDurationMinutesDisplayName">Extension duration in minutes</string>
+            <string id="ExtensionDurationMinutesExplainText">Default: 5. Valid range: 1 to 1440. Adds to current expiry and clamps to the total session cap. Invalid values disable extension.</string>
+            <string id="MaximumSessionMinutesDisplayName">Maximum total extended session in minutes</string>
+            <string id="MaximumSessionMinutesExplainText">Default: 30. Valid range: 1 to 10080. Measured from the original service-recorded session start. Existing initial timeout overrides are preserved but cannot be extended above this cap. Invalid values disable extension.</string>
+        </stringTable>
 		<presentationTable>
 			<presentation id="Renewals_Allowed_Spin">
 				<text>The number of times administrative rights can be renewed.</text>
@@ -167,6 +174,9 @@
 				<text>Choose when to log processes that are executed with elevated permissions.</text>
 				<dropdownList refId="ProcessLoggingDropDown" noSort="true" defaultItem="1">Log Elevated Processes:</dropdownList>
 			</presentation>
-		</presentationTable>
+
+            <presentation id="ExtensionDurationMinutesPresentation"><decimalTextBox refId="ExtensionDurationMinutesValue" defaultValue="5">Minutes per extension:</decimalTextBox></presentation>
+            <presentation id="MaximumSessionMinutesPresentation"><decimalTextBox refId="MaximumSessionMinutesValue" defaultValue="30">Maximum minutes from original start:</decimalTextBox></presentation>
+        </presentationTable>
 	</resources>
 </policyDefinitionResources>

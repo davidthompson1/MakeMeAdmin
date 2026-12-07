@@ -1,7 +1,7 @@
-﻿// 
+//
 // Copyright © 2010-2025, Sinclair Community College
 // Licensed under the GNU General Public License, version 3.
-// See the LICENSE file in the project root for full license information.  
+// See the LICENSE file in the project root for full license information.
 //
 // This file is part of Make Me Admin.
 //
@@ -30,7 +30,8 @@ namespace SinclairCC.MakeMeAdmin
             InitializeComponent();
 
             this.Icon = Properties.Resources.SecurityLock;
-            this.reasonTextBox.MaxLength = Settings.MaximumReasonLength;
+            this.reasonTextBox.MaxLength = AccessPolicy.ReasonLimit(Settings.MaximumReasonLength);
+            this.FormClosing += ValidateReasonOnClose;
 
             if ((Settings.CannedReasons != null) && (Settings.CannedReasons.Length > 0))
             {
@@ -43,11 +44,11 @@ namespace SinclairCC.MakeMeAdmin
             {
                 this.responseComboBox.Items.Add(Properties.Resources.OtherReason);
             }
-            
+
             if (this.responseComboBox.Items.Count > 0)
             {
                 this.responseComboBox.SelectedIndex = 0;
-            }            
+            }
 
             if (this.responseComboBox.Items.Count <= 1)
             {
@@ -81,27 +82,19 @@ namespace SinclairCC.MakeMeAdmin
 
         private void SetOKButtonState()
         {
-            //if (Settings.PromptForReason == ReasonPrompt.Required)
-            //{
-                if (this.responseComboBox.SelectedIndex >= 0)
-                { // Something is selected in the combo box.
-                    string selectedItemText = ((string)this.responseComboBox.SelectedItem).Trim();
-                    if (string.Compare(selectedItemText, Properties.Resources.OtherReason, true) == 0)
-                    { // The "Other" item is selected in the combo box.
-                        // Enable the OK button if there is something in the text box.
-                        this.okButton.Enabled = this.reasonTextBox.Text.Trim().Length > 0;
-                    }
-                    else
-                    {
-                        this.okButton.Enabled = true;
-                    }
-                }
-                else
-                { // Nothing is selected in the combo box.
-                    // Enable the OK button if there is something in the text box.
-                    this.okButton.Enabled = this.reasonTextBox.Text.Trim().Length > 0;
-                }
-            //}
+            string normalized;
+            this.okButton.Enabled = AccessPolicy.TryNormalizeReason(Reason, Settings.MaximumReasonLength, out normalized);
+        }
+
+        private void ValidateReasonOnClose(object sender, FormClosingEventArgs e)
+        {
+            string normalized;
+            if (DialogResult == DialogResult.OK && !AccessPolicy.TryNormalizeReason(Reason, Settings.MaximumReasonLength, out normalized))
+            {
+                e.Cancel = true;
+                MessageBox.Show(this, "Enter a reason within the configured maximum length. Do not include passwords or secrets.",
+                    Properties.Resources.ApplicationName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
         private void CancelButtonClickHandler(object sender, EventArgs e)
@@ -118,7 +111,7 @@ namespace SinclairCC.MakeMeAdmin
                     string selectedItemText = ((string)this.responseComboBox.SelectedItem).Trim();
                     if (string.Compare(selectedItemText, Properties.Resources.OtherReason, true) == 0)
                     {
-                        return string.Format("{0}: {1}", Properties.Resources.OtherReason, this.reasonTextBox.Text.Trim());
+                        return this.reasonTextBox.Text.Trim();
                     }
                     else
                     {

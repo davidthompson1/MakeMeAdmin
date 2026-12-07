@@ -1,7 +1,7 @@
-﻿// 
+//
 // Copyright © 2010-2025, Sinclair Community College
 // Licensed under the GNU General Public License, version 3.
-// See the LICENSE file in the project root for full license information.  
+// See the LICENSE file in the project root for full license information.
 //
 // This file is part of Make Me Admin.
 //
@@ -336,6 +336,17 @@ namespace SinclairCC.MakeMeAdmin
 
 
         // TODO: i18n.
+        // Policy overrides preference; missing and invalid extension settings fail closed.
+        public static bool AllowExtensions { get { return ExtensionSetting("Allow Extensions", 0) == 1; } }
+        public static int ExtensionDurationMinutes { get { return ExtensionSetting("Extension Duration Minutes", 5); } }
+        public static int MaximumSessionMinutes { get { return ExtensionSetting("Maximum Session Minutes", 30); } }
+
+        private static int ExtensionSetting(string name, int defaultValue)
+        {
+            return GetDWord(PolicyRegistryKeyPath, null, name) ??
+                GetDWord(PreferenceRegistryKeyPath, null, name) ?? defaultValue;
+        }
+
         public static int RenewalsAllowed
         {
             get
@@ -823,7 +834,7 @@ namespace SinclairCC.MakeMeAdmin
         /// </summary>
         private static string PreferenceRegistryKeyPath
         {
-            get { return string.Format(System.Globalization.CultureInfo.InvariantCulture, @"Software\{0}\{1}", CompanyName, ProductName); }
+            get { return string.Format(System.Globalization.CultureInfo.InvariantCulture, @"Software\{0}\{1}", CompanyName, "Make Me Admin"); }
         }
 
         /// <summary>
@@ -831,7 +842,7 @@ namespace SinclairCC.MakeMeAdmin
         /// </summary>
         private static string PolicyRegistryKeyPath
         {
-            get { return string.Format(System.Globalization.CultureInfo.InvariantCulture, @"Software\Policies\{0}\{1}", CompanyName, ProductName); }
+            get { return string.Format(System.Globalization.CultureInfo.InvariantCulture, @"Software\Policies\{0}\{1}", CompanyName, "Make Me Admin"); }
         }
 
         /// <summary>
@@ -1106,7 +1117,7 @@ namespace SinclairCC.MakeMeAdmin
         }
 
         /// <summary>
-        /// 
+        ///
         /// </summary>
         /// <param name="keyPath">
         /// The path of the registry key that contains the data to be read.

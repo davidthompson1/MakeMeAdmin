@@ -1,7 +1,7 @@
-﻿// 
+//
 // Copyright © 2010-2025, Sinclair Community College
 // Licensed under the GNU General Public License, version 3.
-// See the LICENSE file in the project root for full license information.  
+// See the LICENSE file in the project root for full license information.
 //
 // This file is part of Make Me Admin.
 //
@@ -80,6 +80,8 @@ namespace SinclairCC.MakeMeAdmin
         /// An elevated process was detected.
         /// </summary>
         ElevatedProcess = 101,
+
+        AccessRequestAudit = 102,
 
         /// <summary>
         /// Event ID for debug messages.

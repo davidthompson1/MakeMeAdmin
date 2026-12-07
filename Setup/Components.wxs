@@ -4,6 +4,10 @@
 			<File Id="ElevationUserInterfaceExe" Name="$(var.LocalUI.TargetFileName)" Source="$(var.LocalUI.TargetPath)" KeyPath="yes" />
 			<Shortcut Id="LocalUserInferfaceShortcut" Directory="ProgramMenuFolder" Name="Make Me Admin" Description="Make Me Admin Local User Interface" Advertise="true" WorkingDirectory="INSTALLFOLDER" Icon="SecurityLock.ico" IconIndex="0" />
 
+			<File Id="LicenseFile" Source="..\LICENSE" Name="LICENSE.txt" />
+			<File Id="AttributionFile" Source="..\CONTRIBUTORS.md" />
+			<File Id="CustomBuildGuide" Source="..\docs\REASONED-ACCESS.md" />
+			<File Id="LocalUIConfig" Source="$(var.LocalUI.TargetPath).config" />
 			<File Id="EnumerationsDll" Name="$(var.Enumerations.TargetFileName)" Source="$(var.Enumerations.TargetPath)" KeyPath="no" />
 			<File Id="MruLibrary" Name="MruList.dll" Source="$(var.RemoteUI.TargetDir)\MruList.dll" KeyPath="no" />
 			<File Id="SettingsDll" Name="$(var.Settings.TargetFileName)" Source="$(var.Settings.TargetPath)" KeyPath="no" />
@@ -36,6 +40,7 @@
 		</Component>
 
 		<Component Id="RemoteElevationUserInterface" Guid="*">
+			<File Id="RemoteUIConfig" Source="$(var.RemoteUI.TargetPath).config" />
 			<File Id="RemoteElevationUserInterfaceExe" Name="$(var.RemoteUI.TargetFileName)" Source="$(var.RemoteUI.TargetPath)" KeyPath="yes" />
 		</Component>
 		<Component Id="RemoteElevationUIShortcut" Guid="A8D789B0-115A-468E-85E7-64EA31FE948E" Condition="INSTALLREMOTESHORTCUT = 1" >
