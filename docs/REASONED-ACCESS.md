@@ -116,7 +116,6 @@ Windows SDK, Git and .NET SDK 10. Run in Developer PowerShell for VS 2022:
 git clone https://github.com/davidthompson1/MakeMeAdmin.git
 Set-Location MakeMeAdmin
 git checkout codex/reasons-countdown-extensions
-dotnet run --project Tests/PolicyTests.csproj --configuration Release
 ./scripts/Build-Windows.ps1
 ```
 
@@ -132,7 +131,10 @@ WiX can produce localized MSI subdirectories; the script collects them and
 verifies their database version and required payload without installation.
 The root MSI is English; localized MSIs are retained in culture subfolders.
 The directory also contains a matching source archive, SHA-256 checksums and test
-evidence. Build from a committed, clean checkout so the source archive matches.
+evidence. The script requires a committed, clean checkout so the source archive matches.
+The script runs both test harnesses and packages their output. Portable policy
+tests alone can be run on .NET SDK 10 with
+`dotnet run --project Tests/PolicyTests.csproj --configuration Release`.
 
 The **Windows installer** GitHub Actions workflow runs the same policy tests,
 build, Windows tests and MSI database checks. Open the successful run on the
@@ -177,8 +179,18 @@ your management policy after reviewing the upgrade log. Group Policy is managed
 separately. Avoid upgrades while administrators are actively working.
 
 No signing certificate is supplied. CI produces unsigned **test** packages.
-For production, sign your own EXEs/DLLs with your organization's code-signing
-certificate **before** the WiX packaging step, then sign the final MSI:
+For production, first run the unsigned build/test script. Sign your own shipping
+EXEs/DLLs in their `bin/Release x64` output folders using your organization's
+code-signing certificate. Include your satellite resource assemblies and logging
+manifest DLL; retain third-party attribution and verify dependencies separately.
+Then repackage without rebuilding those signed assemblies:
+
+```powershell
+msbuild Setup/Setup.wixproj /p:Configuration=Release /p:Platform=x64 /p:BuildProjectReferences=false
+```
+
+Sign each resulting localized MSI under `Setup/bin/Release x64/<culture>`:
+
 
 ```powershell
 signtool sign /sha1 YOUR_CERTIFICATE_THUMBPRINT /fd SHA256 /tr YOUR_RFC3161_TIMESTAMP_URL /td SHA256 "package.msi"
@@ -186,7 +198,8 @@ signtool verify /pa /all /v "package.msi"
 ```
 
 Use the certificate store or your protected signing pipeline. Do not commit
-certificates, passwords or keys. Recompute the published checksum after signing.
+certificates, passwords or keys. Copy the signed packages into the matching `Installers` culture folders (and
+English package into its root). Recompute the published checksums after signing.
 
 ## Verification and Windows test checklist
 
@@ -236,3 +249,20 @@ WinForms tray behavior, sleep and MSI lifecycle require a disposable Windows VM.
 
 No application installation or deployment is performed by this repository's
 build/test automation. Record VM results and any signing evidence separately.
+
+
+## Build evidence and remaining limits
+
+The Windows CI build on 7 December 2026 passed 51 policy assertions and 27
+Windows assertions, compiled both interfaces and the service, generated all
+four localized x64 MSIs and inspected the MSI version and required payload.
+The artifact includes the exact source commit, corresponding source and test
+output. Use those files to associate a downloaded binary with its source.
+
+The build retains upstream warnings for native interop fields populated by
+Windows and ICE69 for the optional remote shortcut referring to a file in a
+separate component of the same feature. Upstream's ICE57 suppression remains.
+These are not evidence of successful installation or upgrade. Interactive tray,
+actual administrator-group changes, service/OS lifecycle, MSI install/upgrade/
+uninstall and signing have not been exercised by the automated build. Complete
+the checklist above on your managed Windows images before production rollout.

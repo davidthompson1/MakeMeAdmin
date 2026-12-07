@@ -86,7 +86,7 @@ namespace SinclairCC.MakeMeAdmin
         /// </summary>
         private void SetFormText()
         {
-            System.Text.StringBuilder formText = new System.Text.StringBuilder("Make Me Admin Remote ");
+            System.Text.StringBuilder formText = new System.Text.StringBuilder("Make Me Admin Remote - Reasoned Access ");
 
             // Append to the form text the first three parts of the assembly's version number.
             formText.Append(Assembly.GetExecutingAssembly().GetName().Version.ToString(3));

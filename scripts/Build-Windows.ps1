@@ -6,6 +6,8 @@ try {
     if (-not (Get-Command msbuild -ErrorAction SilentlyContinue)) {
         throw 'Run this script in Developer PowerShell for Visual Studio 2022 with the .NET desktop build tools and .NET Framework 4.8 targeting pack installed.'
     }
+    $sourceChanges = & git status --porcelain
+    if ($LASTEXITCODE -ne 0 -or $sourceChanges) { throw 'Build from a clean, committed checkout so the source archive matches the binaries.' }
     New-Item artifacts, Installers -ItemType Directory -Force | Out-Null
     & dotnet run --project Tests/PolicyTests.csproj --configuration Release | Tee-Object artifacts/policy-tests.txt
     if ($LASTEXITCODE -ne 0) { throw 'Policy tests failed.' }
@@ -29,7 +31,9 @@ try {
         $files.Execute()
         $names = @()
         while ($entry = $files.Fetch()) { $names += $entry.StringData(1) }
-        foreach ($required in @('MakeMeAdminService.exe', 'MakeMeAdminUI.exe', 'ProcessCommunication.dll', 'LICENSE.txt')) {
+        foreach ($required in @('MakeMeAdminService.exe', 'MakeMeAdminService.exe.config', 'MakeMeAdminUI.exe', 'MakeMeAdminUI.exe.config',
+            'MakeMeAdminRemoteUI.exe', 'MakeMeAdminRemoteUI.exe.config', 'ProcessCommunication.dll', 'Settings.dll',
+            'UserList.dll', 'Logging.dll', 'Enumerations.dll', 'LsaLogonSessions.dll', 'LICENSE.txt')) {
             if (-not ($names | Where-Object { ($_ -split '\|')[-1] -eq $required })) { throw "MSI is missing $required" }
         }
         $localeDirectory = Join-Path Installers $package.Directory.Name
