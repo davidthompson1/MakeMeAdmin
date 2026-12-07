@@ -9,15 +9,14 @@ permissions:
 jobs:
   build:
     runs-on: windows-2022
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
       - uses: microsoft/setup-msbuild@v2
-      - name: Policy tests
-        run: dotnet run --project Tests/PolicyTests.csproj --configuration Release
-      - name: Build unsigned x64 MSI
+      - name: Build and test unsigned x64 MSI
         shell: pwsh
         run: ./scripts/Build-Windows.ps1
       - name: Upload installer, source, checksums and test evidence
@@ -25,7 +24,7 @@ jobs:
         with:
           name: MakeMeAdmin-ReasonedAccess-x64-unsigned
           path: |
-            Installers/*
+            Installers/
           if-no-files-found: error
       - name: Upload diagnostics
         if: always()

@@ -21,7 +21,7 @@ documented in the upstream wiki.
 Session state remains in the upstream machine-DPAPI-protected
 `%ProgramData%\Make Me Admin\users.xml`. New sessions persist an original UTC
 start, expiry and renewal count. State saves atomically replace a flushed file so
-an interrupted save cannot truncate the sole recovery record. Reasons are recorded only in the existing
+an interrupted save cannot truncate the sole recovery record. Audit delimiters are escaped as well as line breaks. Reasons are recorded only in the existing
 Windows Application event log (source `Make Me Admin`) and any administrator
 configured syslog destinations. Event 102 records caller SID, UTC request time,
 action, bounded reason, outcome and resulting UTC expiry. Invalid reasons are
@@ -130,6 +130,7 @@ translations, policy templates, attribution and this guide.
 `Installers/MakeMeAdmin-ReasonedAccess-2.4.2-x64.msi` is the release installer.
 WiX can produce localized MSI subdirectories; the script collects them and
 verifies their database version and required payload without installation.
+The root MSI is English; localized MSIs are retained in culture subfolders.
 The directory also contains a matching source archive, SHA-256 checksums and test
 evidence. Build from a committed, clean checkout so the source archive matches.
 

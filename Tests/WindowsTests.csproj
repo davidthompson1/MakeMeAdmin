@@ -19,6 +19,7 @@
     <Reference Include="System.Xml" />
     <Reference Include="System.Xml.Linq" />
     <Compile Include="WindowsTests.cs" />
+    <ProjectReference Include="..\Enumerations\Enumerations.csproj" />
     <ProjectReference Include="..\ProcessCommunication\ProcessCommunication.csproj" />
     <ProjectReference Include="..\Settings\Settings.csproj" />
     <ProjectReference Include="..\UserList\UserList.csproj" />

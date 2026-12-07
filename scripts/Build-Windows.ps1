@@ -1,4 +1,4 @@
-param([ValidateSet('Debug', 'Release')][string]$Configuration = 'Release')
+$Configuration = 'Release'
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 Push-Location (Split-Path $PSScriptRoot -Parent)
@@ -7,6 +7,8 @@ try {
         throw 'Run this script in Developer PowerShell for Visual Studio 2022 with the .NET desktop build tools and .NET Framework 4.8 targeting pack installed.'
     }
     New-Item artifacts, Installers -ItemType Directory -Force | Out-Null
+    & dotnet run --project Tests/PolicyTests.csproj --configuration Release | Tee-Object artifacts/policy-tests.txt
+    if ($LASTEXITCODE -ne 0) { throw 'Policy tests failed.' }
     & msbuild Setup/Setup.wixproj /restore /m /p:Configuration=$Configuration /p:Platform=x64 /bl:artifacts/installer.binlog
     if ($LASTEXITCODE -ne 0) { throw 'Application or WiX installer build failed.' }
     & msbuild Tests/WindowsTests.csproj /restore /m /p:Configuration=$Configuration /p:Platform=x64 /bl:artifacts/tests.binlog
@@ -30,14 +32,22 @@ try {
         foreach ($required in @('MakeMeAdminService.exe', 'MakeMeAdminUI.exe', 'ProcessCommunication.dll', 'LICENSE.txt')) {
             if (-not ($names | Where-Object { ($_ -split '\|')[-1] -eq $required })) { throw "MSI is missing $required" }
         }
-        Copy-Item $package.FullName Installers -Force
+        $localeDirectory = Join-Path Installers $package.Directory.Name
+        New-Item $localeDirectory -ItemType Directory -Force | Out-Null
+        Copy-Item $package.FullName $localeDirectory -Force
     }
+    # The convenient root package is always English; preserve all localized packages too.
+    $english = @($packages | Where-Object { $_.Directory.Name -eq 'en-us' })
+    if ($english.Count -ne 1) { throw 'Expected one English release installer.' }
+    Copy-Item $english[0].FullName Installers -Force
     & git archive --format=zip --output=Installers/MakeMeAdmin-ReasonedAccess-source.zip HEAD
     if ($LASTEXITCODE -ne 0) { throw 'Corresponding source archive failed.' }
     $commit = & git rev-parse HEAD
     @("Source commit: $commit", "Configuration: $Configuration x64", 'Unsigned test build; not installed or deployed.',
         'MSI database checked for product version and required files.') | Set-Content Installers/BUILD-INFO.txt
-    Copy-Item artifacts/windows-tests.txt, docs/REASONED-ACCESS.md, LICENSE Installers
-    Get-ChildItem Installers -File | Where-Object Name -ne SHA256SUMS.txt | Get-FileHash -Algorithm SHA256 |
-        ForEach-Object { "$($_.Hash.ToLowerInvariant())  $(Split-Path $_.Path -Leaf)" } | Set-Content Installers/SHA256SUMS.txt
+    Copy-Item artifacts/windows-tests.txt, artifacts/policy-tests.txt, docs/REASONED-ACCESS.md, LICENSE Installers
+    $installerRoot = (Resolve-Path Installers).Path
+    Get-ChildItem Installers -File -Recurse | Where-Object Name -ne SHA256SUMS.txt | Get-FileHash -Algorithm SHA256 |
+        ForEach-Object { "$($_.Hash.ToLowerInvariant())  $($_.Path.Substring($installerRoot.Length + 1).Replace('\', '/'))" } |
+        Set-Content Installers/SHA256SUMS.txt
 } finally { Pop-Location }

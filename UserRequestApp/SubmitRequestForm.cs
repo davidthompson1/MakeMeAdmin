@@ -49,14 +49,6 @@ namespace SinclairCC.MakeMeAdmin
         private bool userIsAdmin = false;
 
         /// <summary>
-        /// Whether the user had administrator rights the last time the check was performed.
-        /// </summary>
-        /// <remarks>
-        /// This is used to determine when the user's administrator status changes.
-        /// </remarks>
-
-
-        /// <summary>
         /// Timer to notify users when their administrator rights expire.
         /// </summary>
         private System.Windows.Forms.Timer notifyIconTimer;

@@ -93,7 +93,7 @@ namespace SinclairCC.MakeMeAdmin
             string normalized;
             bool validReason = AccessPolicy.TryNormalizeReason(reason, Settings.MaximumReasonLength, out normalized);
             validReason = validReason && (Settings.AllowFreeTextReason ||
-                (Settings.CannedReasons != null && Settings.CannedReasons.Contains(normalized)));
+                (Settings.CannedReasons != null && Settings.CannedReasons.Any(item => item != null && item.Trim() == normalized)));
             string action = extension ? "Extension" : "Grant";
             string audit = string.Format(System.Globalization.CultureInfo.InvariantCulture,
                 "Action={0}; UserSid={1}; RequestedUtc={2:o}; Reason={3}; ",
@@ -104,6 +104,8 @@ namespace SinclairCC.MakeMeAdmin
                 // Require a functioning local audit log before modifying membership or expiry.
                 ApplicationLog.WriteEvent(audit + "Outcome=Requested", EventID.AccessRequestAudit, EventLogEntryType.Information);
                 AccessRequestResult result = new AccessRequestResult { Message = "The request could not be completed." };
+                DateTime? resultingExpiry = null;
+                string failureType = null;
                 try
                 {
                     EncryptedSettings store = new EncryptedSettings(EncryptedSettings.SettingsFilePath);
@@ -128,6 +130,7 @@ namespace SinclairCC.MakeMeAdmin
                             session.RenewalsUsed++;
                             store.Save();
                             result.Success = true;
+                            resultingExpiry = revised;
                             result.Message = "Administrator access extended.";
                         }
                     }
@@ -136,26 +139,30 @@ namespace SinclairCC.MakeMeAdmin
                     else
                     {
                         int minutes = GetTimeoutForUser(identity);
-                        if (minutes < 1 || minutes > 525600)
+                        if (minutes < 1)
                             result.Message = "The administrator access timeout is invalid.";
                         else
                         {
                             DateTime expiry = DateTime.UtcNow.AddMinutes(minutes);
                             result.Success = LocalAdministratorGroup.AddUser(identity, expiry, address);
+                            if (result.Success) resultingExpiry = expiry;
                             result.Message = result.Success ? "Administrator access granted." : "Windows could not grant administrator access.";
                         }
                     }
-                    result.Status = StatusFor(identity, address);
                 }
-                catch (Exception)
+                catch (Exception exception)
                 {
+                    failureType = exception.GetType().Name;
                     // Keep exception details and any machine data out of the user's audit reason.
                     result.Success = false;
                     result.Message = "The service could not complete the request. Check the service event log and refresh status.";
                 }
+                // Status refresh failure cannot change the outcome of an already committed operation.
+                try { result.Status = StatusFor(identity, RemoteAddress); } catch (Exception) { }
+                if (!resultingExpiry.HasValue && result.Status != null) resultingExpiry = result.Status.ExpiresUtc;
                 ApplicationLog.WriteEvent(audit + "Outcome=" + (result.Success ? "Succeeded" : "RefusedOrFailed") +
                     "; Detail=" + result.Message + "; ExpiresUtc=" +
-                    (result.Status != null && result.Status.ExpiresUtc.HasValue ? result.Status.ExpiresUtc.Value.ToString("o") : "none"),
+                    (resultingExpiry.HasValue ? resultingExpiry.Value.ToString("o") : "none") + "; FailureType=" + (failureType ?? "none"),
                     EventID.AccessRequestAudit, result.Success ? EventLogEntryType.Information : EventLogEntryType.Warning);
                 return result;
             }
