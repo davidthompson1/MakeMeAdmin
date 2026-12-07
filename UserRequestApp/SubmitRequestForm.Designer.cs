@@ -45,6 +45,9 @@ namespace SinclairCC.MakeMeAdmin
         /// </summary>
         private System.Windows.Forms.Button removeMeButton;
 
+        /// <summary>The read-only administrator access countdown.</summary>
+        private CountdownDisplay countdownDisplay;
+
         /// <summary>
         /// A status bar strip.
         /// </summary>
@@ -102,6 +105,7 @@ namespace SinclairCC.MakeMeAdmin
             this.addMeButton = new System.Windows.Forms.Button();
             this.toolTip = new System.Windows.Forms.ToolTip(this.components);
             this.removeMeButton = new System.Windows.Forms.Button();
+            this.countdownDisplay = new CountdownDisplay();
             this.statusStrip1 = new System.Windows.Forms.StatusStrip();
             this.appStatus = new System.Windows.Forms.ToolStripStatusLabel();
             this.buttonStateWorker = new System.ComponentModel.BackgroundWorker();
@@ -126,6 +130,11 @@ namespace SinclairCC.MakeMeAdmin
             this.toolTip.SetToolTip(this.removeMeButton, resources.GetString("removeMeButton.ToolTip"));
             this.removeMeButton.UseVisualStyleBackColor = true;
             this.removeMeButton.Click += new System.EventHandler(this.ClickRemoveRightsButton);
+            //
+            // countdownDisplay
+            //
+            resources.ApplyResources(this.countdownDisplay, "countdownDisplay");
+            this.countdownDisplay.Name = "countdownDisplay";
             // 
             // statusStrip1
             // 
@@ -172,6 +181,7 @@ namespace SinclairCC.MakeMeAdmin
             this.Controls.Add(this.statusStrip1);
             this.Controls.Add(this.removeMeButton);
             this.Controls.Add(this.addMeButton);
+            this.Controls.Add(this.countdownDisplay);
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
             this.MaximizeBox = false;
             this.MinimizeBox = false;

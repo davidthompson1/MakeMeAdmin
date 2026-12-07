@@ -26,7 +26,7 @@ try {
         $view = $database.OpenView('SELECT `Value` FROM `Property` WHERE `Property` = ''ProductVersion''')
         $view.Execute()
         $record = $view.Fetch()
-        if (-not $record -or $record.StringData(1) -ne '2.4.2') { throw 'Unexpected MSI version.' }
+        if (-not $record -or $record.StringData(1) -ne '2.4.3') { throw 'Unexpected MSI version.' }
         $files = $database.OpenView('SELECT `FileName` FROM `File`')
         $files.Execute()
         $names = @()
@@ -50,6 +50,7 @@ try {
     @("Source commit: $commit", "Configuration: $Configuration x64", 'Unsigned test build; not installed or deployed.',
         'MSI database checked for product version and required files.') | Set-Content Installers/BUILD-INFO.txt
     Copy-Item artifacts/windows-tests.txt, artifacts/policy-tests.txt, docs/REASONED-ACCESS.md, LICENSE Installers
+    Copy-Item artifacts/main-ui-countdown.png Installers
     $installerRoot = (Resolve-Path Installers).Path
     Get-ChildItem Installers -File -Recurse | Where-Object Name -ne SHA256SUMS.txt | Get-FileHash -Algorithm SHA256 |
         ForEach-Object { "$($_.Hash.ToLowerInvariant())  $($_.Path.Substring($installerRoot.Length + 1).Replace('\', '/'))" } |

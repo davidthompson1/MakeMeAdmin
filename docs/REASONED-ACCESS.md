@@ -1,4 +1,4 @@
-# Make Me Admin — Reasoned Access 2.4.2
+# Make Me Admin — Reasoned Access 2.4.3
 
 Custom edition modified 7 December 2026, based on Sinclair Community College's
 Make Me Admin commit `955e3b9`. Distributed under GPL version 3. Keep LICENSE,
@@ -55,6 +55,12 @@ retain their already-granted expiry when the policy changes. A new request canno
 Existing administrator-configured automatic grants on logon remain automatic,
 without a user request or fabricated reason. Their non-expiring sessions cannot
 be extended. Legacy persisted sessions without a known start cannot be extended.
+
+The main window now includes a read-only countdown panel beneath the Grant and
+Remove buttons, matching their width, height and themed outline. It stays open
+after a successful grant. Its HH:MM:SS value updates with the tray from the same
+service timestamp and shows explicit inactive, unavailable and pending-removal
+states.
 
 The tray uses the existing lock icon with an `HH:MM:SS` tooltip and menu item;
 small tray icons cannot legibly display a full countdown. Left/right click opens
@@ -129,7 +135,7 @@ from the solution. Build Setup/Setup.wixproj to build all shipping components.
 The installer includes service, both UIs, shared libraries, runtime components,
 translations, policy templates, attribution and this guide.
 
-`Installers/MakeMeAdmin-ReasonedAccess-2.4.2-x64.msi` is the release installer.
+`Installers/MakeMeAdmin-ReasonedAccess-2.4.3-x64.msi` is the release installer.
 WiX can produce localized MSI subdirectories; the script collects them and
 verifies their database version and required payload without installation.
 The root MSI is English; localized MSIs are retained in culture subfolders.
@@ -162,11 +168,11 @@ On a disposable VM, with an independent administrator account available:
 
 ```powershell
 # Install or upgrade; exit codes 0 and 3010 mean success / success requiring reboot.
-msiexec.exe /i "MakeMeAdmin-ReasonedAccess-2.4.2-x64.msi" /qn /norestart /L*v "install.log"
+msiexec.exe /i "MakeMeAdmin-ReasonedAccess-2.4.3-x64.msi" /qn /norestart /L*v "install.log"
 # Install optional remote UI shortcut (does not enable the remote service policy).
-msiexec.exe /i "MakeMeAdmin-ReasonedAccess-2.4.2-x64.msi" INSTALLREMOTESHORTCUT=1 /qn /norestart /L*v "install.log"
+msiexec.exe /i "MakeMeAdmin-ReasonedAccess-2.4.3-x64.msi" INSTALLREMOTESHORTCUT=1 /qn /norestart /L*v "install.log"
 # Uninstall using the cached source MSI or its installed ProductCode.
-msiexec.exe /x "MakeMeAdmin-ReasonedAccess-2.4.2-x64.msi" /qn /norestart /L*v "uninstall.log"
+msiexec.exe /x "MakeMeAdmin-ReasonedAccess-2.4.3-x64.msi" /qn /norestart /L*v "uninstall.log"
 # Service detection; use installed-program ProductCode/version for package detection.
 Get-Service MakeMeAdmin
 ```
@@ -224,7 +230,7 @@ WinForms tray behavior, sleep and MSI lifecycle require a disposable Windows VM.
       access. A denied user/group cannot grant or extend. For TCP test local and
       remote policy intersection; a local-only allowed user remains denied
       remotely. Remote UI cancel sends no grant.
-- [ ] Compare tray tooltip and menu with event expiry/service status. Check
+- [ ] Compare the main-window panel, tray tooltip and menu with event expiry/service status. Check
       one-second countdown, click/menu, hidden main window, multiple UI instances,
       UI exit and restart. Service expiry must continue with every UI closed.
 - [ ] Extensions disabled by default; enable all four settings above. Cancel

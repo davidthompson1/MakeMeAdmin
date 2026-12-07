@@ -93,14 +93,32 @@ namespace SinclairCC.MakeMeAdmin
         {
             bool fresh = accessStatus != null && statusAge.Elapsed < TimeSpan.FromSeconds(15);
             string text;
-            if (!fresh) text = "Make Me Admin: service status unavailable";
-            else if (!accessStatus.HasAccess) text = "Make Me Admin: no temporary access";
-            else if (!accessStatus.ExpiresUtc.HasValue) text = "Make Me Admin: access managed by administrator";
+            string countdown = "--:--:--";
+            string caption;
+            if (!fresh)
+            {
+                caption = "Service status unavailable";
+                text = "Make Me Admin: service status unavailable";
+            }
+            else if (!accessStatus.HasAccess)
+            {
+                caption = "No temporary administrator access";
+                countdown = "00:00:00";
+                text = "Make Me Admin: no temporary access";
+            }
+            else if (!accessStatus.ExpiresUtc.HasValue)
+            {
+                caption = "Access managed by administrator";
+                text = "Make Me Admin: access managed by administrator";
+            }
             else
             {
-                string remaining = AccessPolicy.RemainingText(accessStatus.ExpiresUtc.Value, accessStatus.ServerUtc, statusAge.Elapsed);
-                text = remaining == "00:00:00" ? "Make Me Admin: expiry pending service removal" : "Admin access remaining: " + remaining;
+                countdown = AccessPolicy.RemainingText(accessStatus.ExpiresUtc.Value, accessStatus.ServerUtc, statusAge.Elapsed);
+                caption = countdown == "00:00:00" ? "Expiry pending service removal" : "Administrator access remaining";
+                text = countdown == "00:00:00" ? "Make Me Admin: expiry pending service removal" : "Admin access remaining: " + countdown;
             }
+            countdownDisplay.Caption = caption;
+            countdownDisplay.Text = countdown;
             // NotifyIcon.Text supports 63 characters on the targeted WinForms framework.
             notifyIcon.Text = text.Length > 63 ? text.Substring(0, 63) : text;
             remainingItem.Text = text;

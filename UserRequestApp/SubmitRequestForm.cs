@@ -211,8 +211,9 @@ namespace SinclairCC.MakeMeAdmin
                 if (result.Status != null) ApplyAccessStatus(result.Status, System.Diagnostics.Stopwatch.StartNew());
                 if (result.Success)
                 {
-                    this.Visible = false;
-                    this.ShowInTaskbar = false;
+                    // Keep the new countdown visible after granting access.
+                    this.Visible = true;
+                    this.ShowInTaskbar = true;
                     notifyIcon.ShowBalloonTip(5000, Properties.Resources.ApplicationName, result.Message, ToolTipIcon.Info);
                 }
                 else MessageBox.Show(this, result.Message, Properties.Resources.ApplicationName, MessageBoxButtons.OK, MessageBoxIcon.Warning);

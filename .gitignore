@@ -196,3 +196,6 @@ ModelManifest.xml
 
 # Local/CI diagnostics
 /artifacts/
+
+# macOS Finder metadata
+.DS_Store

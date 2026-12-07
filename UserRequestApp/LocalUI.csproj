@@ -70,6 +70,7 @@
     </Compile>
     <Compile Include="NativeMethods.cs" />
     <Compile Include="SubmitRequestForm.AccessTray.cs" />
+    <Compile Include="CountdownDisplay.cs" />
     <Compile Include="SubmitRequestForm.cs">
       <SubType>Form</SubType>
     </Compile>

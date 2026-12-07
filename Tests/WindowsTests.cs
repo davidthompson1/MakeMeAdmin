@@ -1,10 +1,15 @@
 // Modified 2026-12-07 for the Reasoned Access edition. GPL-3.0; see LICENSE.
 using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Security.Principal;
 using System.ServiceModel;
+using System.Threading;
 using System.Windows.Forms;
 using System.Xml.Linq;
 using SinclairCC.MakeMeAdmin;
@@ -21,6 +26,8 @@ public static class WindowsTests
     [STAThread]
     public static int Main()
     {
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
         AdminGroupManipulator service = new AdminGroupManipulator();
         foreach (Action request in new Action[] { () => service.RequestAdminAccess("test"),
             () => service.ExtendAdminAccess("test", DateTime.UtcNow), () => service.AddUserToAdministratorsGroup() })
@@ -76,6 +83,8 @@ public static class WindowsTests
             Check(((Button)dialog.CancelButton).DialogResult == DialogResult.Cancel, "cancel has no submission result");
         }
 
+        TestCountdownWindow();
+
         // Exercise the real transport contract without touching membership, services, registry or event sources.
         string address = "net.pipe://localhost/MakeMeAdmin-Tests-" + Guid.NewGuid().ToString("N");
         using (ServiceHost host = new ServiceHost(typeof(ContractProbe), new Uri(address)))
@@ -104,6 +113,83 @@ public static class WindowsTests
             "extension contract accepts only reason and concurrency token");
         Console.WriteLine("PASS: " + assertions + " Windows assertions (no machine privileges changed).");
         return 0;
+    }
+
+    private static T FormField<T>(Form form, string name)
+    {
+        return (T)form.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(form);
+    }
+
+    private static void RenderCountdown(Form form, AccessStatus status)
+    {
+        form.GetType().GetField("accessStatus", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(form, status);
+        // A stopped stopwatch makes the service snapshot deterministic without waiting in tests.
+        form.GetType().GetField("statusAge", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(form, new Stopwatch());
+        form.GetType().GetMethod("RenderAccessStatus", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(form, null);
+    }
+
+    private static void TestCountdownWindow()
+    {
+        Type formType = typeof(RequestReasonDialog).Assembly.GetType("SinclairCC.MakeMeAdmin.SubmitRequestForm", true);
+        CultureInfo previousCulture = Thread.CurrentThread.CurrentUICulture;
+        try
+        {
+            foreach (string culture in new[] { "en-US", "da", "de", "fr" })
+            {
+                Thread.CurrentThread.CurrentUICulture = new CultureInfo(culture);
+                using (Form form = (Form)Activator.CreateInstance(formType, true))
+                {
+                    form.CreateGraphics().Dispose();
+                    form.PerformLayout();
+                    Control grant = FormField<Control>(form, "addMeButton");
+                    Control remove = FormField<Control>(form, "removeMeButton");
+                    Control countdown = FormField<Control>(form, "countdownDisplay");
+                    Control statusBar = FormField<Control>(form, "statusStrip1");
+                    Check(countdown.Size == grant.Size && countdown.Size == remove.Size && countdown.Left == remove.Left,
+                        culture + ": countdown matches both action button dimensions and alignment");
+                    Check(countdown.Top - remove.Bottom == remove.Top - grant.Bottom && countdown.Bottom < statusBar.Top,
+                        culture + ": third row preserves spacing without overlapping the status bar");
+                    Check(!countdown.TabStop && countdown.AccessibleRole == AccessibleRole.StaticText,
+                        culture + ": countdown is accessible read-only status, not another action");
+
+                    DateTime serviceTime = new DateTime(2026, 12, 7, 12, 0, 0, DateTimeKind.Utc);
+                    AccessStatus status = new AccessStatus { HasAccess = true, ServerUtc = serviceTime,
+                        ExpiresUtc = serviceTime.AddMinutes(9).AddSeconds(59), CanExtend = true };
+                    RenderCountdown(form, status);
+                    Check(countdown.Text == "00:09:59" && FormField<NotifyIcon>(form, "notifyIcon").Text.EndsWith(countdown.Text),
+                        culture + ": main window and tray use the same service countdown");
+                    if (culture == "en-US")
+                    {
+                        Directory.CreateDirectory("artifacts");
+                        using (Bitmap screenshot = new Bitmap(form.Width, form.Height))
+                        {
+                            form.DrawToBitmap(screenshot, new Rectangle(Point.Empty, form.Size));
+                            screenshot.Save("artifacts/main-ui-countdown.png", ImageFormat.Png);
+                        }
+                    }
+                    status.ExpiresUtc = serviceTime.AddMinutes(14).AddSeconds(59);
+                    RenderCountdown(form, status);
+                    Check(countdown.Text == "00:14:59", culture + ": revised service expiry updates main countdown");
+                    status.ExpiresUtc = serviceTime.AddSeconds(-1);
+                    RenderCountdown(form, status);
+                    Check(countdown.Text == "00:00:00" && countdown.AccessibleName.Contains("pending service removal"),
+                        culture + ": expired snapshot waits for authoritative service removal");
+                    status.HasAccess = false;
+                    RenderCountdown(form, status);
+                    Check(countdown.Text == "00:00:00" && countdown.AccessibleName.Contains("No temporary"),
+                        culture + ": revoked access clears the countdown");
+                    status.HasAccess = true;
+                    status.ExpiresUtc = null;
+                    RenderCountdown(form, status);
+                    Check(countdown.Text == "--:--:--" && countdown.AccessibleName.Contains("managed by administrator"),
+                        culture + ": automatic access has no invented expiry");
+                    RenderCountdown(form, null);
+                    Check(countdown.Text == "--:--:--" && countdown.AccessibleName.Contains("unavailable"),
+                        culture + ": unreachable service never shows a stale countdown");
+                }
+            }
+        }
+        finally { Thread.CurrentThread.CurrentUICulture = previousCulture; }
     }
 }
 

@@ -2,7 +2,7 @@
   <Import Project="Sdk.props" Sdk="WixToolset.Sdk" Version="6.0.2" />
   <PropertyGroup>
     <ProductVersion>3.9</ProductVersion>
-    <OutputName>MakeMeAdmin-ReasonedAccess-2.4.2-$(Platform)</OutputName>
+    <OutputName>MakeMeAdmin-ReasonedAccess-2.4.3-$(Platform)</OutputName>
     <IncludeSearchPaths></IncludeSearchPaths>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|x64' ">
