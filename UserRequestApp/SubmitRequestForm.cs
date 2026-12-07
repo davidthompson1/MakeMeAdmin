@@ -1,7 +1,7 @@
-﻿// 
+//
 // Copyright © 2010-2025, Sinclair Community College
 // Licensed under the GNU General Public License, version 3.
-// See the LICENSE file in the project root for full license information.  
+// See the LICENSE file in the project root for full license information.
 //
 // This file is part of Make Me Admin.
 //
@@ -49,17 +49,10 @@ namespace SinclairCC.MakeMeAdmin
         private bool userIsAdmin = false;
 
         /// <summary>
-        /// Whether the user had administrator rights the last time the check was performed.
-        /// </summary>
-        /// <remarks>
-        /// This is used to determine when the user's administrator status changes.
-        /// </remarks>
-        private bool userWasAdminOnLastCheck = false;
-
-        /// <summary>
         /// Timer to notify users when their administrator rights expire.
         /// </summary>
-        private System.Timers.Timer notifyIconTimer;
+        private System.Windows.Forms.Timer notifyIconTimer;
+        private string pendingReason;
 
 
         /// <summary>
@@ -74,48 +67,8 @@ namespace SinclairCC.MakeMeAdmin
 
             this.SetFormText();
 
-            // Configure the notification timer.
-            this.notifyIconTimer = new System.Timers.Timer()
-            {
-                Interval = 5000
-            };
-            this.notifyIconTimer.AutoReset = true;
-            this.notifyIconTimer.Elapsed += NotifyIconTimerElapsed;
+            InitializeAccessTray();
         }
-
-
-        /// <summary>
-        /// Handles the Elapsed event for the notification area icon.
-        /// </summary>
-        /// <param name="sender">
-        /// The timer whose Elapsed event is firing.
-        /// </param>
-        /// <param name="e">
-        /// Data related to the event.
-        /// </param>
-        void NotifyIconTimerElapsed(object sender, System.Timers.ElapsedEventArgs e)
-        {
-            this.UpdateUserAdministratorStatus();
-
-            if (this.userIsAdmin != this.userWasAdminOnLastCheck)
-            { // The user's administrator status has changed.
-
-                NetNamedPipeBinding namedPipeBinding = new NetNamedPipeBinding(NetNamedPipeSecurityMode.Transport);
-                ChannelFactory<IAdminGroup> namedPipeFactory = new ChannelFactory<IAdminGroup>(namedPipeBinding, Settings.NamedPipeServiceBaseAddress);
-                IAdminGroup namedPipeChannel = namedPipeFactory.CreateChannel();
-
-                this.userWasAdminOnLastCheck = this.userIsAdmin;
-
-                if ((!this.userIsAdmin) && (!namedPipeChannel.UserIsInList()))
-                {
-                    this.notifyIconTimer.Stop();
-                    notifyIcon.ShowBalloonTip(5000, Properties.Resources.ApplicationName, string.Format(Properties.Resources.UIMessageRemovedFromGroup, LocalAdministratorGroup.LocalAdminGroupName), ToolTipIcon.Info);
-                }
-
-                namedPipeFactory.Close();
-            }
-        }
-
 
         /// <summary>
         /// Sets the form's text to the name of the application plus a partial version number.
@@ -151,11 +104,11 @@ namespace SinclairCC.MakeMeAdmin
         /// </param>
         private void ClickSubmitButton(object sender, EventArgs e)
         {
-            if (AuthenticationSuccessful && ReasonDialogSatisfied)
+            if (!addUserBackgroundWorker.IsBusy && AuthenticationSuccessful && ReasonDialogSatisfied)
             {
                 this.DisableButtons();
                 this.appStatus.Text = string.Format(Properties.Resources.UIMessageAddingToGroup, LocalAdministratorGroup.LocalAdminGroupName);
-                addUserBackgroundWorker.RunWorkerAsync();
+                addUserBackgroundWorker.RunWorkerAsync(pendingReason);
             }
         }
 
@@ -211,93 +164,12 @@ namespace SinclairCC.MakeMeAdmin
         {
             get
             {
-                bool dialogSatisfied = false;
-
-                switch (Settings.PromptForReason)
+                pendingReason = null;
+                using (RequestReasonDialog dialog = new RequestReasonDialog())
                 {
-                    case ReasonPrompt.None:
-                        // No reason dialog box required.
-                        dialogSatisfied = true;
-                        break;
-
-                    case ReasonPrompt.Optional:
-
-                        // The reason dialog is optional, so rights are always allowed.
-                        dialogSatisfied = true;
-
-                        if ((Settings.AllowFreeTextReason) || ((Settings.CannedReasons != null) && (Settings.CannedReasons.Length > 0)))
-                        {
-                            using (RequestReasonDialog reasonDialog = new RequestReasonDialog())
-                            {
-                                switch (reasonDialog.ShowDialog(this))
-                                {
-                                    case DialogResult.Cancel:
-                                        // User did not provide a reason, but is not obligated to do so.
-                                        break;
-                                    case DialogResult.OK:
-                                        ApplicationLog.WriteEvent(string.Format(Properties.Resources.ReasonProvidedByUser, reasonDialog.Reason), EventID.ReasonProvidedByUser, System.Diagnostics.EventLogEntryType.Information);
-                                        break;
-                                    default:
-                                        // Not sure how we got to this point, because it should never happen.
-                                        break;
-                                }
-                            }
-                        }
-                        else
-                        {
-                            ApplicationLog.WriteEvent(Properties.Resources.ReasonDialogEmpty, EventID.ReasonDialogEmpty, System.Diagnostics.EventLogEntryType.Warning);
-                        }
-
-                        break;
-
-                    case ReasonPrompt.Required:
-
-                        if ((Settings.AllowFreeTextReason) || ((Settings.CannedReasons != null) && (Settings.CannedReasons.Length > 0)))
-                        {
-                            using (RequestReasonDialog reasonDialog = new RequestReasonDialog())
-                            {
-                                switch (reasonDialog.ShowDialog(this))
-                                {
-                                    case DialogResult.Cancel:
-                                        dialogSatisfied = false;
-                                        MessageBox.Show(this, Properties.Resources.MandatoryReasonNotProvided, Properties.Resources.ApplicationName, MessageBoxButtons.OK, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1);
-                                        break;
-                                    case DialogResult.OK:
-                                        if (string.Compare(reasonDialog.Reason, string.Format("{0}: ", Properties.Resources.OtherReason), true) == 0)
-                                        { // User didn't really provide a reason. The string is blank.
-                                            dialogSatisfied = false;
-                                            MessageBox.Show(this, Properties.Resources.MandatoryReasonNotProvided, Properties.Resources.ApplicationName, MessageBoxButtons.OK, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1);
-                                        }
-                                        else
-                                        {
-                                            dialogSatisfied = true;
-                                            ApplicationLog.WriteEvent(string.Format(Properties.Resources.ReasonProvidedByUser, reasonDialog.Reason), EventID.ReasonProvidedByUser, System.Diagnostics.EventLogEntryType.Information);
-                                        }
-                                        break;
-                                    default:
-                                        // Not sure how we got to this point, because it should never happen.
-                                        // Better to be safe than sorry, so no admin rights.
-                                        dialogSatisfied = false;
-                                        break;
-                                }
-                            }
-                        }
-                        else
-                        {
-                            MessageBox.Show(this, Properties.Resources.ReasonDialogBoxPrevented, Properties.Resources.ApplicationName, MessageBoxButtons.OK, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1);
-                            dialogSatisfied = false;
-                        }
-
-                        break;
-
-                    default:
-                        // TODO: i18n
-                        ApplicationLog.WriteEvent(string.Format("Unexpected value for the reason prompt setting: {0:N0}", ((int)(Settings.PromptForReason))), EventID.DebugMessage, System.Diagnostics.EventLogEntryType.Warning);
-                        dialogSatisfied = true;
-                        break;
+                    if (dialog.ShowDialog(this) != DialogResult.OK) return false;
+                    return AccessPolicy.TryNormalizeReason(dialog.Reason, Settings.MaximumReasonLength, out pendingReason);
                 }
-
-                return dialogSatisfied;
             }
         }
 
@@ -312,27 +184,8 @@ namespace SinclairCC.MakeMeAdmin
         /// </param>
         private void addUserBackgroundWorker_DoWork(object sender, System.ComponentModel.DoWorkEventArgs e)
         {
-            NetNamedPipeBinding binding = new NetNamedPipeBinding(NetNamedPipeSecurityMode.Transport);
-            ChannelFactory<IAdminGroup> namedPipeFactory = new ChannelFactory<IAdminGroup>(binding, Settings.NamedPipeServiceBaseAddress);
-            IAdminGroup channel = namedPipeFactory.CreateChannel();
-
-            try
-            {
-                channel.AddUserToAdministratorsGroup();
-            }
-            catch (System.ServiceModel.EndpointNotFoundException)
-            {
-                throw;
-            }
-            catch (Exception)
-            {
-                throw;
-                // TODO: What do we do with this error?
-            }
-
-            namedPipeFactory.Close();
+            e.Result = AdminServiceClient.Local(channel => channel.RequestAdminAccess((string)e.Argument));
         }
-
 
         /// <summary>
         /// Occurs when the background operation has completed, has been canceled, or has raised an exception.
@@ -345,35 +198,28 @@ namespace SinclairCC.MakeMeAdmin
         /// </param>
         private void addUserBackgroundWorker_RunWorkerCompleted(object sender, System.ComponentModel.RunWorkerCompletedEventArgs e)
         {
+            pendingReason = null;
+            statusGeneration++;
             if (e.Error != null)
             {
-                System.Text.StringBuilder message = new System.Text.StringBuilder(Properties.Resources.UIMessageErrorWhileAdding);
-                message.Append(System.Environment.NewLine);
-                message.Append(Properties.Resources.ErrorMessage);
-                message.Append(": ");
-                message.Append(e.Error.Message);
-
-                MessageBox.Show(this, message.ToString(), Properties.Resources.ApplicationName, MessageBoxButtons.OK, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1, 0);
+                MessageBox.Show(this, "The service is unavailable. Refresh status before retrying. " + e.Error.Message,
+                    Properties.Resources.ApplicationName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
-
-            this.UpdateUserAdministratorStatus();
-
-            if (this.userIsAdmin)
-            { // Display a message that the user now has administrator rights.
-                this.appStatus.Text = Properties.Resources.ApplicationIsReady;
-                this.userWasAdminOnLastCheck = this.userIsAdmin;
-                this.notifyIconTimer.Start();
-                this.notifyIcon.Visible = true;
-                this.Visible = false;
-                this.ShowInTaskbar = false;
-                notifyIcon.ShowBalloonTip(5000, Properties.Resources.ApplicationName, string.Format(Properties.Resources.UIMessageAddedToGroup, LocalAdministratorGroup.LocalAdminGroupName), ToolTipIcon.Info);
-            }
-            else if (!buttonStateWorker.IsBusy)
+            else
             {
-                buttonStateWorker.RunWorkerAsync();
+                AccessRequestResult result = (AccessRequestResult)e.Result;
+                if (result.Status != null) ApplyAccessStatus(result.Status, System.Diagnostics.Stopwatch.StartNew());
+                if (result.Success)
+                {
+                    this.Visible = false;
+                    this.ShowInTaskbar = false;
+                    notifyIcon.ShowBalloonTip(5000, Properties.Resources.ApplicationName, result.Message, ToolTipIcon.Info);
+                }
+                else MessageBox.Show(this, result.Message, Properties.Resources.ApplicationName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
+            if (!buttonStateWorker.IsBusy) buttonStateWorker.RunWorkerAsync();
+            RefreshAccessStatus();
         }
-
 
         /// <summary>
         /// Handles the Click event for the rights removal button.
@@ -403,11 +249,7 @@ namespace SinclairCC.MakeMeAdmin
         /// </param>
         private void removeUserBackgroundWorker_DoWork(object sender, System.ComponentModel.DoWorkEventArgs e)
         {
-            NetNamedPipeBinding binding = new NetNamedPipeBinding(NetNamedPipeSecurityMode.Transport);
-            ChannelFactory<IAdminGroup> namedPipeFactory = new ChannelFactory<IAdminGroup>(binding, Settings.NamedPipeServiceBaseAddress);
-            IAdminGroup channel = namedPipeFactory.CreateChannel();
-            channel.RemoveUserFromAdministratorsGroup(RemovalReason.UserRequest);
-            namedPipeFactory.Close();
+            AdminServiceClient.Local(channel => { channel.RemoveUserFromAdministratorsGroup(RemovalReason.UserRequest); return true; });
         }
 
 
@@ -455,9 +297,10 @@ namespace SinclairCC.MakeMeAdmin
             {
                 buttonStateWorker.RunWorkerAsync();
             }
+            RefreshAccessStatus();
         }
 
-        
+
         /// <summary>
         /// Disables the add and remove buttons.
         /// </summary>
@@ -482,6 +325,8 @@ namespace SinclairCC.MakeMeAdmin
             this.DisableButtons();
             this.appStatus.Text = Properties.Resources.CheckingAdminStatus;
             buttonStateWorker.RunWorkerAsync();
+            notifyIconTimer.Start();
+            RefreshAccessStatus();
         }
 
 
@@ -658,7 +503,7 @@ namespace SinclairCC.MakeMeAdmin
                     this.Visible = true;
                     this.ShowInTaskbar = true;
                 }
-            }            
+            }
         }
     }
 }

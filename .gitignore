@@ -193,3 +193,6 @@ ModelManifest.xml
 
 # Ignore the Installers folder at the root
 /Installers/
+
+# Local/CI diagnostics
+/artifacts/

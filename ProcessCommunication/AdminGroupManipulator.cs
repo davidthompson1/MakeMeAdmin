@@ -1,7 +1,7 @@
-﻿// 
+//
 // Copyright © 2010-2025, Sinclair Community College
 // Licensed under the GNU General Public License, version 3.
-// See the LICENSE file in the project root for full license information.  
+// See the LICENSE file in the project root for full license information.
 //
 // This file is part of Make Me Admin.
 //
@@ -30,44 +30,19 @@ namespace SinclairCC.MakeMeAdmin
     /// This class implements the WCF service contract.
     /// </summary>
     [ServiceBehavior(InstanceContextMode = InstanceContextMode.Single, IncludeExceptionDetailInFaults = false)]
-    public class AdminGroupManipulator : IAdminGroup
+    public partial class AdminGroupManipulator : IAdminGroup
     {
         /// <summary>
         /// Adds a user to the local Administrators group.
         /// </summary>
         public void AddUserToAdministratorsGroup()
         {
-            string remoteAddress = null;
-
-            WindowsIdentity userIdentity = null;
-
-            if (ServiceSecurityContext.Current != null)
-            {
-                userIdentity = ServiceSecurityContext.Current.WindowsIdentity;
-            }
-
-            if (OperationContext.Current != null)
-            {
-                if (OperationContext.Current.IncomingMessageProperties != null)
-                {
-                    if (OperationContext.Current.IncomingMessageProperties.ContainsKey(RemoteEndpointMessageProperty.Name))
-                    {
-                        remoteAddress = ((RemoteEndpointMessageProperty)OperationContext.Current.IncomingMessageProperties[RemoteEndpointMessageProperty.Name]).Address;
-                        if (remoteAddress != null)
-                        {
-                            ApplicationLog.WriteEvent(string.Format(Properties.Resources.RequestSentFromHost, remoteAddress), EventID.RemoteRequestInformation, System.Diagnostics.EventLogEntryType.Information);
-                        }
-
-                    }
-                }
-            }
-
-            if (userIdentity != null)
-            {
-                int timeoutMinutes = GetTimeoutForUser(userIdentity);
-                DateTime expirationTime = DateTime.Now.AddMinutes(timeoutMinutes);
-                LocalAdministratorGroup.AddUser(userIdentity, expirationTime, remoteAddress);
-            }
+            // Legacy clients cannot satisfy the mandatory reason requirement.
+            WindowsIdentity identity = Caller;
+            if (identity != null)
+                ApplicationLog.WriteEvent(string.Format("UserSid={0}; RequestedUtc={1:o}; Outcome=RejectedLegacyReasonlessRequest", identity.User.Value, DateTime.UtcNow),
+                    EventID.AccessRequestAudit, System.Diagnostics.EventLogEntryType.Warning);
+            throw new FaultException("A reason is required. Upgrade to the Reasoned Access client.");
         }
 
         /// <summary>
@@ -78,16 +53,19 @@ namespace SinclairCC.MakeMeAdmin
         /// </param>
         public void RemoveUserFromAdministratorsGroup(RemovalReason reason)
         {
-            WindowsIdentity userIdentity = null;
-
-            if (ServiceSecurityContext.Current != null)
+            lock (EncryptedSettings.SyncRoot)
             {
-                userIdentity = ServiceSecurityContext.Current.WindowsIdentity;
-            }
+                WindowsIdentity userIdentity = null;
 
-            if (userIdentity != null)
-            {
-                LocalAdministratorGroup.RemoveUser(userIdentity.User, reason);
+                if (ServiceSecurityContext.Current != null)
+                {
+                    userIdentity = ServiceSecurityContext.Current.WindowsIdentity;
+                }
+
+                if (userIdentity != null)
+                {
+                    LocalAdministratorGroup.RemoveUser(userIdentity.User, reason);
+                }
             }
         }
 
@@ -101,39 +79,45 @@ namespace SinclairCC.MakeMeAdmin
         /// </returns>
         public bool UserIsInList()
         {
-            WindowsIdentity userIdentity = null;
+            lock (EncryptedSettings.SyncRoot)
+            {
+                WindowsIdentity userIdentity = null;
 
-            if (ServiceSecurityContext.Current != null)
-            {
-                userIdentity = ServiceSecurityContext.Current.WindowsIdentity;
-            }
+                if (ServiceSecurityContext.Current != null)
+                {
+                    userIdentity = ServiceSecurityContext.Current.WindowsIdentity;
+                }
 
-            if (userIdentity != null)
-            {
-                EncryptedSettings encryptedSettings = new EncryptedSettings(EncryptedSettings.SettingsFilePath);
-                return encryptedSettings.ContainsSID(userIdentity.User);
-            }
-            else
-            {
-                return false;
+                if (userIdentity != null)
+                {
+                    EncryptedSettings encryptedSettings = new EncryptedSettings(EncryptedSettings.SettingsFilePath);
+                    return encryptedSettings.ContainsSID(userIdentity.User);
+                }
+                else
+                {
+                    return false;
+                }
             }
         }
 
-        
+
         public bool UserSessionIsInList(int sessionID)
         {
-            SecurityIdentifier sid = LsaLogonSessions.LogonSessions.GetSidForSessionId(sessionID);
-            if (sid != null)
+            lock (EncryptedSettings.SyncRoot)
             {
-                EncryptedSettings encryptedSettings = new EncryptedSettings(EncryptedSettings.SettingsFilePath);
-                return encryptedSettings.ContainsSID(sid);
-            }
-            else
-            {
-                return false;
+                SecurityIdentifier sid = LsaLogonSessions.LogonSessions.GetSidForSessionId(sessionID);
+                if (sid != null)
+                {
+                    EncryptedSettings encryptedSettings = new EncryptedSettings(EncryptedSettings.SettingsFilePath);
+                    return encryptedSettings.ContainsSID(sid);
+                }
+                else
+                {
+                    return false;
+                }
             }
         }
-        
+
 
         /// <summary>
         /// Determines whether the given array of SIDs/Identities contains the given target user identity.
